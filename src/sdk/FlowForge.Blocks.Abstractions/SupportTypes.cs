@@ -55,6 +55,9 @@ public sealed class VariableScope
 
     public string? ScopeOf(string name) => _values.GetValueOrDefault(name).Scope;
 
+    /// <summary>Снимок всех переменных с их областями (для $vars в выражениях §2).</summary>
+    public IReadOnlyDictionary<string, (object? Value, string Scope)> Snapshot() => _values;
+
     /// <summary>Ветка run-переменных: копия для параллельных веток Run.</summary>
     public VariableScope ForkRunScope()
     {
