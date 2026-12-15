@@ -2,39 +2,39 @@ Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 17
 VisualStudioVersion = 17.0.31903.86
 MinimumVisualStudioVersion = 10.0.40219.1
-Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "FlowForge.Contracts", "src\shared\FlowForge.Contracts\FlowForge.Contracts.csproj", "{800167df-a0dd-5828-90c4-5d6cae7014b5}"
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "FlowForge.Contracts", "shared\FlowForge.Contracts\FlowForge.Contracts.csproj", "{800167df-a0dd-5828-90c4-5d6cae7014b5}"
 EndProject
-Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "FlowForge.Blocks.Abstractions", "src\sdk\FlowForge.Blocks.Abstractions\FlowForge.Blocks.Abstractions.csproj", "{9d4dad57-e646-54d2-aa8e-14d83a2734ec}"
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "FlowForge.Blocks.Abstractions", "sdk\FlowForge.Blocks.Abstractions\FlowForge.Blocks.Abstractions.csproj", "{9d4dad57-e646-54d2-aa8e-14d83a2734ec}"
 EndProject
-Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "FlowForge.Blocks.Sdk", "src\sdk\FlowForge.Blocks.Sdk\FlowForge.Blocks.Sdk.csproj", "{c5722a00-0719-5d50-b225-60f12a12d540}"
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "FlowForge.Blocks.Sdk", "sdk\FlowForge.Blocks.Sdk\FlowForge.Blocks.Sdk.csproj", "{c5722a00-0719-5d50-b225-60f12a12d540}"
 EndProject
-Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "FlowForge.Gateway", "src\services\FlowForge.Gateway\FlowForge.Gateway.csproj", "{4cb12d1e-1edc-5ecb-aaad-75cb5cef61c6}"
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "FlowForge.Gateway", "services\FlowForge.Gateway\FlowForge.Gateway.csproj", "{4cb12d1e-1edc-5ecb-aaad-75cb5cef61c6}"
 EndProject
-Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "FlowForge.Designer", "src\services\FlowForge.Designer\FlowForge.Designer.csproj", "{97697c95-72e8-5f44-ba10-ed678fd65e36}"
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "FlowForge.Designer", "services\FlowForge.Designer\FlowForge.Designer.csproj", "{97697c95-72e8-5f44-ba10-ed678fd65e36}"
 EndProject
-Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "FlowForge.Orchestrator", "src\services\FlowForge.Orchestrator\FlowForge.Orchestrator.csproj", "{22604ed5-03e7-5672-be98-2181c298b478}"
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "FlowForge.Orchestrator", "services\FlowForge.Orchestrator\FlowForge.Orchestrator.csproj", "{22604ed5-03e7-5672-be98-2181c298b478}"
 EndProject
-Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "FlowForge.Scheduler", "src\services\FlowForge.Scheduler\FlowForge.Scheduler.csproj", "{3ec364c7-be20-565e-91d8-0d5952bf10e9}"
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "FlowForge.Scheduler", "services\FlowForge.Scheduler\FlowForge.Scheduler.csproj", "{3ec364c7-be20-565e-91d8-0d5952bf10e9}"
 EndProject
-Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "FlowForge.Workers", "src\services\FlowForge.Workers\FlowForge.Workers.csproj", "{b8844f96-ee80-5e49-8b7e-69f57e0b60f7}"
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "FlowForge.Workers", "services\FlowForge.Workers\FlowForge.Workers.csproj", "{b8844f96-ee80-5e49-8b7e-69f57e0b60f7}"
 EndProject
-Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "FlowForge.Sandbox", "src\services\FlowForge.Sandbox\FlowForge.Sandbox.csproj", "{39525fb7-9669-5269-a8a1-9648ab2b5d07}"
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "FlowForge.Sandbox", "services\FlowForge.Sandbox\FlowForge.Sandbox.csproj", "{39525fb7-9669-5269-a8a1-9648ab2b5d07}"
 EndProject
-Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "FlowForge.DeviceAgent", "src\services\FlowForge.DeviceAgent\FlowForge.DeviceAgent.csproj", "{9d54f6f3-697d-561a-8cf8-6e3ffafc059c}"
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "FlowForge.DeviceAgent", "services\FlowForge.DeviceAgent\FlowForge.DeviceAgent.csproj", "{9d54f6f3-697d-561a-8cf8-6e3ffafc059c}"
 EndProject
-Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "FlowForge.Connectors", "src\services\FlowForge.Connectors\FlowForge.Connectors.csproj", "{28589766-9d02-5c1b-a646-108589fb979d}"
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "FlowForge.Connectors", "services\FlowForge.Connectors\FlowForge.Connectors.csproj", "{28589766-9d02-5c1b-a646-108589fb979d}"
 EndProject
-Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "FlowForge.Identity", "src\services\FlowForge.Identity\FlowForge.Identity.csproj", "{35292c6e-19a4-575e-9c19-22c35bef70b7}"
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "FlowForge.Identity", "services\FlowForge.Identity\FlowForge.Identity.csproj", "{35292c6e-19a4-575e-9c19-22c35bef70b7}"
 EndProject
-Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "FlowForge.Audit", "src\services\FlowForge.Audit\FlowForge.Audit.csproj", "{72265caf-010f-56db-be9a-29107c621014}"
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "FlowForge.Audit", "services\FlowForge.Audit\FlowForge.Audit.csproj", "{72265caf-010f-56db-be9a-29107c621014}"
 EndProject
-Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "FlowForge.CredentialHub", "src\services\FlowForge.CredentialHub\FlowForge.CredentialHub.csproj", "{e22337c7-6c58-519e-b307-69aa5525cdb6}"
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "FlowForge.CredentialHub", "services\FlowForge.CredentialHub\FlowForge.CredentialHub.csproj", "{e22337c7-6c58-519e-b307-69aa5525cdb6}"
 EndProject
-Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "FlowForge.BinaryStore", "src\services\FlowForge.BinaryStore\FlowForge.BinaryStore.csproj", "{0156e749-a618-53ab-8f6b-e4a62d8a741d}"
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "FlowForge.BinaryStore", "services\FlowForge.BinaryStore\FlowForge.BinaryStore.csproj", "{0156e749-a618-53ab-8f6b-e4a62d8a741d}"
 EndProject
-Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "FlowForge.ChatGateway", "src\services\FlowForge.ChatGateway\FlowForge.ChatGateway.csproj", "{8232d285-f72b-58eb-8eda-09ee07794748}"
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "FlowForge.ChatGateway", "services\FlowForge.ChatGateway\FlowForge.ChatGateway.csproj", "{8232d285-f72b-58eb-8eda-09ee07794748}"
 EndProject
-Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "FlowForge.Core.Tests", "tests\FlowForge.Core.Tests\FlowForge.Core.Tests.csproj", "{14bcb5b1-298e-58ec-badb-2df460c437bb}"
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "FlowForge.Core.Tests", "..\tests\FlowForge.Core.Tests\FlowForge.Core.Tests.csproj", "{14bcb5b1-298e-58ec-badb-2df460c437bb}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
