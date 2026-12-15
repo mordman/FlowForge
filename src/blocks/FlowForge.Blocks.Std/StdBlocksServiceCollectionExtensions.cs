@@ -1,13 +1,20 @@
 using FlowForge.Blocks;
+using FlowForge.Blocks.Std.Infra;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace FlowForge.Blocks.Std;
 
-/// <summary>Стандартные блоки M1 (§4, Приложение А) + runtime-реестр BlockRegistry.</summary>
+/// <summary>
+/// Стандартные блоки M1 (§4, Приложение А) + runtime-реестр BlockRegistry.
+/// Для FS/ZIP-блоков требуется IFileStorage (AddFlowForgeStorage, infra/FlowForge.Storage);
+/// ISmtpClient по умолчанию — System.Net.Mail-адаптер.
+/// </summary>
 public static class StdBlocksServiceCollectionExtensions
 {
     public static IServiceCollection AddStandardBlocks(this IServiceCollection services)
     {
+        // ETL (9)
         services.AddBlock<ReadCsvBlock>();
         services.AddBlock<WriteCsvBlock>();
         services.AddBlock<ParseJsonBlock>();
@@ -18,6 +25,7 @@ public static class StdBlocksServiceCollectionExtensions
         services.AddBlock<SplitOutBlock>();
         services.AddBlock<LimitBlock>();
 
+        // FLW (9)
         services.AddBlock<StartBlock>();
         services.AddBlock<IfElseBlock>();
         services.AddBlock<SwitchBlock>();
@@ -28,12 +36,35 @@ public static class StdBlocksServiceCollectionExtensions
         services.AddBlock<ErrorTriggerBlock>();
         services.AddBlock<NoOpBlock>();
 
+        // VAR (2) + SCR (2) + OPS (1)
         services.AddBlock<SetVariableBlock>();
         services.AddBlock<GetVariableBlock>();
         services.AddBlock<JavaScriptBlock>();
         services.AddBlock<ExpressionBlock>();
         services.AddBlock<LogBlock>();
 
+        // FS (5) + ZIP (2) — требуется IFileStorage
+        services.AddBlock<ReadFileBlock>();
+        services.AddBlock<WriteFileBlock>();
+        services.AddBlock<CopyFileBlock>();
+        services.AddBlock<DeleteFileBlock>();
+        services.AddBlock<ListFilesBlock>();
+        services.AddBlock<CreateZipBlock>();
+        services.AddBlock<ExtractZipBlock>();
+
+        // NET (1) + SND (2) + RCV (1)
+        services.AddBlock<HttpRequestBlock>();
+        services.AddBlock<EmailSendBlock>();
+        services.AddBlock<TelegramSendBlock>();
+        services.AddBlock<HttpWebhookBlock>();
+
+        // DB (4)
+        services.AddBlock<SqlQueryBlock>();
+        services.AddBlock<SqlExecuteBlock>();
+        services.AddBlock<ExecuteScalarBlock>();
+        services.AddBlock<UpsertBlock>();
+
+        services.TryAddSingleton<ISmtpClient, SystemNetSmtpClient>();
         return services.AddBlockRegistry();
     }
 }

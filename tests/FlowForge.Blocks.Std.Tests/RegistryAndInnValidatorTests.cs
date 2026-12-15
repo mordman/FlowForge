@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using FlowForge.Blocks;
+using FlowForge.Storage;
 using FlowForge.Blocks.Std;
 using FlowForge.Examples;
 using Microsoft.Extensions.DependencyInjection;
@@ -15,14 +16,19 @@ public sealed class RegistryAndInnValidatorTests
     {
         var services = new ServiceCollection()
             .AddStandardBlocks()
+            .AddFlowForgeStorage()
             .AddBlock<InnValidatorBlock>();
         using var provider = services.BuildServiceProvider();
 
         var registry = provider.GetRequiredService<BlockRegistry>();
 
-        Assert.Equal(24, registry.List().Count);
+        Assert.Equal(39, registry.List().Count);
         Assert.True(registry.Exists("ETL.ReadCsv"));
         Assert.True(registry.Exists("FLW.Merge"));
+        Assert.True(registry.Exists("FS.ReadFile"));
+        Assert.True(registry.Exists("ZIP.ExtractZip"));
+        Assert.True(registry.Exists("NET.HttpRequest"));
+        Assert.True(registry.Exists("DB.Upsert"));
         Assert.True(registry.Exists("SCR.JavaScript"));
         Assert.True(registry.Exists("CUSTOM.InnValidator"));
         Assert.IsType<ReadCsvBlock>(registry.Resolve("ETL.ReadCsv"));
@@ -31,7 +37,7 @@ public sealed class RegistryAndInnValidatorTests
     [Fact]
     public void Registry_unknown_block_throws()
     {
-        var services = new ServiceCollection().AddStandardBlocks();
+        var services = new ServiceCollection().AddStandardBlocks().AddFlowForgeStorage();
         using var provider = services.BuildServiceProvider();
 
         var registry = provider.GetRequiredService<BlockRegistry>();
@@ -41,7 +47,7 @@ public sealed class RegistryAndInnValidatorTests
     [Fact]
     public void Registry_descriptor_carries_category_and_schema()
     {
-        var services = new ServiceCollection().AddStandardBlocks();
+        var services = new ServiceCollection().AddStandardBlocks().AddFlowForgeStorage();
         using var provider = services.BuildServiceProvider();
 
         var registry = provider.GetRequiredService<BlockRegistry>();

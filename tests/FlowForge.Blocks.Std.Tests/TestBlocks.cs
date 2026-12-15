@@ -3,24 +3,28 @@ using FlowForge.Blocks;
 
 namespace FlowForge.Blocks.Std.Tests;
 
-/// <summary>Общие помощники тестов блоков: контекст без внешних зависимостей (порты = null-заглушки).</summary>
+/// <summary>Общие помощники тестов блоков: контекст с подставными портами (null-заглушки по умолчанию).</summary>
 internal static class TestBlocks
 {
     public static BlockContext Ctx(
         JsonObject? config = null,
         IReadOnlyList<Item>? items = null,
         VariableScope? vars = null,
-        string blockId = "block-1") => new(
+        string blockId = "block-1",
+        ICredentialResolver? credentials = null,
+        IBinaryStore? binary = null,
+        IDbProviderFactory? db = null,
+        IHttpClientFactory? http = null) => new(
         RunId: "run-1",
         BlockId: blockId,
         TenantId: "t-test",
         Input: new Batch(items ?? []),
         Config: config ?? [],
         Vars: vars ?? new VariableScope(),
-        Credentials: new NullCredentialResolver(),
-        Binary: new NullBinaryStore(),
-        Db: new NullDbProviderFactory(),
-        Http: new NullHttpClientFactory(),
+        Credentials: credentials ?? new NullCredentialResolver(),
+        Binary: binary ?? new NullBinaryStore(),
+        Db: db ?? new NullDbProviderFactory(),
+        Http: http ?? new NullHttpClientFactory(),
         Ct: CancellationToken.None,
         BlockType: "TEST",
         WorkflowId: "wf-test");
