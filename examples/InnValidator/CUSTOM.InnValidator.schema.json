@@ -1,0 +1,8 @@
+{
+  "$id": "CUSTOM.InnValidator",
+  "type": "object",
+  "properties": {
+    "field": { "type": "string", "default": "inn", "title": "Поле с ИНН" }
+  },
+  "required": ["field"]
+}

@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>14</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>FlowForge.Examples</RootNamespace>
+    <Description>Пример кастомного блока FlowForge (§5.2): CUSTOM.InnValidator.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\sdk\FlowForge.Blocks.Abstractions\FlowForge.Blocks.Abstractions.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Имя ресурса = {AssemblyName}.{resourceId} — так его ищет BlockSchema.FromResource -->
+    <EmbeddedResource Include="CUSTOM.InnValidator.schema.json"
+                      LogicalName="FlowForge.Examples.InnValidator.CUSTOM.InnValidator.schema.json" />
+  </ItemGroup>
+
+</Project>
