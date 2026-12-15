@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>14</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>FlowForge.Blocks.Std</RootNamespace>
+    <Description>FlowForge.Blocks.Std — стандартные блоки M1 (§4, Приложение А): ETL/FLW/VAR/SCR/OPS.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\sdk\FlowForge.Blocks.Abstractions\FlowForge.Blocks.Abstractions.csproj" />
+    <ProjectReference Include="..\..\core\FlowForge.Expressions\FlowForge.Expressions.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- SCR.JavaScript (§4.4) использует движок выражений напрямую -->
+    <PackageReference Include="Jint" Version="4.18.2" />
+  </ItemGroup>
+
+</Project>

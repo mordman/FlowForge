@@ -13,7 +13,8 @@ public static class BlockRegistrationExtensions
         where TBlock : class, IBlock
     {
         services.TryAddSingleton<TBlock>();
-        services.TryAddSingleton<IBlock>(sp => sp.GetRequiredService<TBlock>());
+        // НЕ TryAdd: несколько AddBlock<T> должны дать несколько регистраций IBlock (BlockRegistry, M1)
+        services.AddSingleton<IBlock>(sp => sp.GetRequiredService<TBlock>());
         return services;
     }
 }
