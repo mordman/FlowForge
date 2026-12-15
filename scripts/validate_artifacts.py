@@ -1,0 +1,76 @@
+#!/usr/bin/env python3
+"""Валидация артефактов FlowForge: DSL Schema + примеры + реестр блоков.
+Запускается из корня репозитория; используется в CI (M1) и перед каждым PR."""
+import json
+import sys
+from collections import Counter
+from pathlib import Path
+
+import jsonschema
+
+ROOT = Path(__file__).resolve().parent.parent
+ERRORS = []
+
+
+def ok(msg):
+    print(f"  [OK]   {msg}")
+
+
+def fail(msg):
+    ERRORS.append(msg)
+    print(f"  [FAIL] {msg}")
+
+
+def validate_schema_and_examples():
+    print("== Workflow DSL Schema (draft 2020-12) ==")
+    schema = json.loads((ROOT / "schemas/workflow-dsl.schema.json").read_text(encoding="utf-8"))
+    try:
+        jsonschema.Draft202012Validator.check_schema(schema)
+        ok("схема — валидный Draft 2020-12")
+    except Exception as e:  # noqa: BLE001
+        fail(f"схема невалидна: {e}")
+        return
+    validator = jsonschema.Draft202012Validator(schema)
+    for path in sorted((ROOT / "schemas/examples").glob("*.workflow.json")):
+        instance = json.loads(path.read_text(encoding="utf-8"))
+        errs = sorted(validator.iter_errors(instance), key=lambda e: list(e.path))
+        if errs:
+            for e in errs:
+                fail(f"{path.name}: {'/'.join(map(str, e.path)) or '<root>'}: {e.message}")
+        else:
+            ok(f"{path.name} — валиден против схемы")
+
+
+def validate_registry():
+    print("== Реестр блоков ==")
+    reg = json.loads((ROOT / "registry/block-catalog.json").read_text(encoding="utf-8"))
+    blocks = reg["blocks"]
+    m1 = [b for b in blocks if b.get("m1") is True]
+
+    checks = [
+        (reg["totalBlocks"] == len(blocks) == 202, f"totalBlocks = {len(blocks)} = 202"),
+        (reg["m1Blocks"] == len(m1) == 45, f"m1Blocks = {len(m1)} = 45"),
+        (len({b["id"] for b in blocks}) == 202, "202 id уникальны"),
+        (len(reg["groups"]) == 20, "групп ровно 20"),
+        (sum(g["count"] for g in reg["groups"].values()) == 202, "Σcount по группам = 202"),
+        (sum(g["m1"] for g in reg["groups"].values()) == 45, "Σm1 по группам = 45"),
+    ]
+    per_group = Counter(b["group"] for b in blocks)
+    checks.append((all(reg["groups"][g]["count"] == per_group[g] for g in reg["groups"]),
+                    "число блоков в каждой группе совпадает с count"))
+    per_m1 = Counter(b["group"] for b in m1)
+    checks.append((all(reg["groups"][g]["m1"] == per_m1.get(g, 0) for g in reg["groups"]),
+                    "число m1-блоков в каждой группе совпадает"))
+
+    for passed, message in checks:
+        (ok if passed else fail)(message)
+
+
+if __name__ == "__main__":
+    validate_schema_and_examples()
+    validate_registry()
+    print()
+    if ERRORS:
+        print(f"ИТОГ: {len(ERRORS)} ошибок")
+        sys.exit(1)
+    print("ИТОГ: артефакты валидны")
