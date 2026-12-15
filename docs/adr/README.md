@@ -1,0 +1,14 @@
+# ADR — Architecture Decision Records
+
+> **EN:** Lightweight ADR log for FlowForge. Every non-trivial choice (especially library licenses,
+> per §15) gets an ADR before implementation lands.
+
+| ADR | Решение | Статус |
+|---|---|---|
+| [ADR-0001](ADR-0001-message-bus.md) | Шина RabbitMQ поверх **Wolverine (MIT)**, не MassTransit v9 | принято (M0) |
+| [ADR-0002](ADR-0002-dsl-json-schema.md) | DSL Сценария = JSON-документ, валидируемый **JSON Schema draft 2020-12** | принято (M0) |
+| [ADR-0003](ADR-0003-expression-engine.md) | Движок выражений — **Jint (BSD-2-Clause)** в песочнице | принято (M0) |
+| [ADR-0004](ADR-0004-durable-orchestration.md) | Durable-оркестрация — **собственная state machine на PostgreSQL** | принято (M0) |
+
+Формат: Статус / Контекст / Решение / Альтернативы / Последствия. Новые ADR нумеруются сквозно,
+изменение решения = новый ADR со ссылкой на supersede.

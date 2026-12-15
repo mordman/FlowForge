@@ -1,139 +1,169 @@
-# M0 · Архитектура — C4
+# M0 — Архитектура: C4 (контекст и контейнеры)
 
-> Уровни C4: L1 System Context → L2 Containers. Детали: `execution-sequence.md`, `run-state-machine.md`, `solution-structure.md`, ADR-0001..0004.
+> **EN:** C4 system-context and container views of FlowForge, plus HA topology.
+> Diagrams are Mermaid code only (no binary images) per the delivery rules (§20.4).
 
-## L1 · System Context
+## 1. C4 Level 1 — системный контекст
+
+Терминология платформы: **Блок** (Node), **Сценарий** (Workflow), **Запуск** (Run).
 
 ```mermaid
-flowchart LR
-    classDef user fill:#4C6EF5,color:#fff
-    classDef ext fill:#E8590C,color:#fff
-    classDef sys fill:#12B886,color:#fff
+flowchart TB
+    subgraph people ["Люди"]
+        ED["Редактор сценариев (Editor)"]
+        AD["Администратор платформы"]
+        AP["Согласующий / оператор (Approval, Chat, Forms)"]
+        VI["Наблюдатель (Viewer)"]
+    end
 
-    U1[Аналитик сценариев]:::user
-    U2[Согласующий]:::user
-    U3[Дежурный SRE]:::user
+    FF["FlowForge — платформа визуальной автоматизации (enterprise-аналог n8n)"]
 
-    FF[FlowForge — платформа визуальной автоматизации
-    (аналог n8n, надёжность SSIS)]:::sys
+    subgraph external ["Внешние системы"]
+        SSO["Корпоративный SSO / LDAP"]
+        VAULT["Vault / KMS"]
+        MSG["Telegram, SMTP/IMAP, мессенджеры"]
+        LLM["LLM-провайдеры"]
+        EXT["HTTP-API партнёров, S3-хранилища"]
+        HW["Принтеры, USB, COM, сканеры (on-prem оборудование)"]
+    end
 
-    E1[Внешние API / SaaS]:::ext
-    E2[LLM-провайдеры]:::ext
-    E3[IdP: Keycloak / Entra]:::ext
-    E4[Vault / KMS]:::ext
-    E5[S3-совместимое хранилище]:::ext
-    E6[Устройства on-prem: принтеры / USB / COM / сканеры]:::ext
-    E7[Пользователи форм и чатов]:::user
-
-    U1 --> FF
-    U2 --> FF
-    U3 --> FF
-    E7 --> FF
-    FF --> E1 & E2 & E3
-    FF --> E4
-    FF --> E5
-    FF --> E6
+    ED --> FF
+    AD --> FF
+    VI --> FF
+    AP -->|"формы/чаты/согласования"| FF
+    FF -->|"SSO/OAuth2/MFA"| SSO
+    FF -->|"secret refs, ротация"| VAULT
+    FF -->|"отправка/получение"| MSG
+    FF -->|"LLM + MCP"| LLM
+    FF -->|"HTTP/S3/SOAP"| EXT
+    FF -->|"gRPC duplex через DeviceAgent"| HW
 ```
 
-## L2 · Containers (13 сервисов + инфраструктура)
+## 2. C4 Level 2 — контейнеры (13 сервисов)
+
+Из §8 ТЗ: Clean Architecture + SOLID в каждом сервисе (`Domain → Application → Infrastructure → Api`),
+CQRS, DI, ArchUnitNET в CI. На M1 допустим co-hosting в одном compose с сохранением логических контрактов.
 
 ```mermaid
 flowchart LR
-    classDef ui fill:#4C6EF5,color:#fff
-    classDef svc fill:#3B82F6,color:#fff
-    classDef data fill:#12B886,color:#fff
-    classDef infra fill:#845EF7,color:#fff
-    classDef ext fill:#E8590C,color:#fff
-    classDef agent fill:#F06595,color:#fff
-
-    subgraph FlowForge Platform
-        UI[SPA-редактор
-        DevExpress/DevExtreme]:::ui
-        GW[Gateway
-        YARP · auth · rate limit]:::svc
-        DES[Designer
-        CRUD сценариев · валидация DSL · версии]:::svc
-        ORCH[Orchestrator
-        durable state · чекпойнты · resume]:::svc
-        SCH[Scheduler
-        + Polling Manager]:::svc
-        WRK[Workers
-        пулы: io/cpu/etl/db/llm/messaging/pkg]:::svc
-        SBX[Sandbox
-        скрипты/пакеты изолированно]:::svc
-        AG[DeviceAgent
-        on-prem · gRPC duplex]:::agent
-        CON[Connectors
-        триггеры внешних систем]:::svc
-        IDP[Identity
-        Keycloak/OpenIddict · SSO/MFA]:::svc
-        AUD[Audit/History
-        журнал Run + hash-chain]:::svc
-        CRD[CredentialHub
-        write-only · OAuth2-брокер]:::svc
-        BIN[BinaryStore
-        S3/FS · dedup · TTL]:::svc
-        CHAT[ChatGateway
-        чаты/формы · SignalR]:::svc
+    subgraph client ["Клиенты"]
+        UI["DevExpress/DevExtreme SPA"]
+        CLI["ffctl CLI / Git sync"]
     end
 
-    subgraph Infrastructure
-        PG[(PostgreSQL HA
-        EF Core 10)]:::data
-        RMQ[(RabbitMQ
-        quorum queues)]:::data
-        RDS[(Redis
-        кэш/локи/сессии)]:::data
-        VDB[(Векторная БД
-        для RAG)]:::data
-        VAULT[(Vault / KMS
-        мастер-ключ)]:::infra
-        OTL[OTel Collector →
-        Tempo · Prometheus · Loki · Grafana]:::infra
+    subgraph edge ["Edge"]
+        GW["Gateway (YARP): auth, rate limiting"]
+        CHAT["ChatGateway: чаты/формы/согласования (SignalR)"]
     end
 
-    HW[Принтеры / USB / COM / сканеры]:::ext
-    TRG[Вебхуки / IMAP / MQTT триггеры]:::ext
+    subgraph core ["Ядро"]
+        DES["Designer: CRUD сценариев, валидация DSL, версии, окружения"]
+        ORCH["Orchestrator: durable state machine, чекпойнты, resume, pause/cancel"]
+        SCH["Scheduler + Polling Manager: cron, polling-курсоры"]
+    end
+
+    subgraph workers ["Workers (пулы)"]
+        WIO["пул io/cpu/etl/db"]
+        WLLM["пул llm"]
+        WMSG["пул messaging"]
+        WPKG["пул внешних пакетов"]
+        SBX["Sandbox: выражения, скрипты, изоляция"]
+    end
+
+    subgraph aux ["Вспомогательные"]
+        IDP["Identity: Keycloak/OpenIddict, SSO/MFA"]
+        AUD["Audit/History: append-only hash-chain"]
+        CRD["CredentialHub: write-only API"]
+        BIN["BinaryStore: S3/FS, dedup, TTL"]
+        CON["Connectors: SND/RCV/NET/MQ"]
+    end
+
+    subgraph infra ["Инфраструктура"]
+        PG[("PostgreSQL HA / EF Core 10")]
+        RMQ[("RabbitMQ / quorum queues")]
+        RDS[("Redis / кэш/локи/сессии")]
+        VDB[("Векторная БД (RAG)")]
+        OBJ[("Object Storage S3/FS")]
+        KMS[("Vault/KMS")]
+    end
+
+    AG["DeviceAgent (on-prem Windows): печать/USB/HID/COM/TWAIN"]
 
     UI --> GW
     UI -.->|SignalR| CHAT
-    GW --> DES & ORCH & IDP & AUD & CRD
+    CLI --> GW
+    GW --> DES
+    GW --> ORCH
+    GW --> IDP
+    GW --> AUD
+    GW --> CRD
     SCH --> ORCH
     ORCH <--> RMQ
-    RMQ --> WRK & SBX
-    WRK & SBX --> PG & BIN
+    RMQ --> WIO
+    RMQ --> WLLM
+    RMQ --> WMSG
+    RMQ --> WPKG
+    RMQ --> SBX
+    RMQ --> CON
+    WIO --> PG
+    WLLM --> PG
+    WMSG --> PG
+    WIO --> BIN
+    WLLM --> BIN
+    WMSG --> BIN
     ORCH --> PG
-    CRD --> VAULT
-    WRK --> RDS
-    SBX --> RDS
-    WRK -- gRPC duplex --> AG
-    AG --> HW
-    TRG --> GW
-    WRK & ORCH & CHAT -.->|OTLP| OTL
-    CHAT --> RDS
+    CRD --> KMS
+    BIN --> OBJ
+    WLLM --> VDB
+    WIO -->|"gRPC duplex"| AG
+    TRG["Webhook/IMAP/MQTT/Forms триггеры"] --> GW
 ```
 
-## Ответственность контейнеров
+## 3. Таблица сервисов
 
-| Сервис | Назначение | Ключевые технологии |
-|---|---|---|
-| Gateway | Единый вход, аутентификация запросов, rate limiting, роутинг | YARP |
-| Designer | CRUD Сценариев/композитов, валидация DSL, версии, окружения, шаблоны | EF Core, JSON Schema |
-| Orchestrator | Durable state machine Run: планирование графа, чекпойнты, resume, pause/cancel | PostgreSQL, Channels |
-| Scheduler | Cron/interval/misfire/overlap + Polling Manager (курсор+lease+dedup) | Quartz-подобный планировщик |
-| Workers | Пулы исполнения блоков (io/cpu/etl/db/llm/messaging/пакеты), конвейер middleware | RabbitMQ consumers, Polly |
-| Sandbox | Изоляция скриптов и внешних пакетов (CPU/RAM/net лимиты) | контейнеры, gRPC IPC |
-| DeviceAgent | on-prem агент HW-блоков: печать, USB, HID, COM, TWAIN/WIA; офлайн-буфер | .NET Windows-сервис, gRPC duplex |
-| Connectors | Регистрация/снятие триггеров: вебхуки, IMAP, MQTT, подписки | outbox-консюмер |
-| Identity | Вход в платформу: SSO, MFA, сессии (Keycloak/OpenIddict) | OIDC |
-| Audit/History | Журнал исполнения Run (аналог SSISDB) + неизменяемый аудит (hash-chain per tenant) | PostgreSQL append-only, WORM |
-| CredentialHub | Учётные данные (шифрование AES-256-GCM, ротация), OAuth2-брокер, write-only API | Vault/KMS |
-| BinaryStore | BinaryRef: дедуп sha256 по тенанту, refCount, GC по TTL, signed-URL ≤ 15 мин | S3/FS |
-| ChatGateway | Чат-сессии/формы/согласования: state в Redis+PG, стриминг через SignalR | SignalR, Redis |
+| # | Сервис | Назначение | Ключевые технологии |
+|---|---|---|---|
+| 1 | Gateway | единый вход, auth, rate limiting | YARP |
+| 2 | Designer | CRUD сценариев/композитов, валидация DSL, версии, окружения | EF Core, JSON Schema |
+| 3 | Orchestrator | durable state machine, чекпойнты, resume, компенсации | PostgreSQL, Wolverine |
+| 4 | Scheduler | cron-расписания + Polling Manager (курсоры без дублей) | собственный планировщик на PG |
+| 5 | Workers | пулы io/cpu/etl/db/llm/messaging/внешние пакеты | Channels, Polly |
+| 6 | Sandbox | изоляция выражений/скриптов/пакетов | Jint, AssemblyLoadContext |
+| 7 | DeviceAgent | on-prem доступ к оборудованию | .NET 10 Windows, gRPC duplex |
+| 8 | Connectors | интеграции SND/RCV/NET/MQ | — |
+| 9 | Identity | SSO/MFA для входа в платформу | Keycloak/OpenIddict |
+| 10 | Audit/History | неизменяемый аудит-след + журнал запусков | PostgreSQL, hash-chain |
+| 11 | CredentialHub | учётные данные, write-only API | Vault/KMS |
+| 12 | BinaryStore | бинарные данные, dedup/refcount/TTL | S3/FS |
+| 13 | ChatGateway | чаты, формы, согласования | SignalR |
 
-## Ключевые решения
+## 4. HA-топология (из §10)
 
-- **Шина**: Wolverine (MIT) vs MassTransit v9 (коммерческая) — см. ADR-0001.
-- **Канвас**: DevExpress dxDiagram с критериями замены на custom canvas — см. ADR-0002.
-- **Выражения**: Jint (BSD-2-Clause), песочница — см. ADR-0003.
-- **Durability**: собственная state machine на PostgreSQL — см. ADR-0004.
+- SLO: availability ≥ 99.9 %, RTO ≤ 5 мин, RPO ≤ 1 мин; нет единой точки отказа.
+- Все сервисы stateless, ≥ 2 реплики; K8s liveness/readiness/startup probes, HPA (по глубине очередей), PDB, graceful shutdown.
+- PostgreSQL — streaming replication + Patroni + WAL archiving; Redis — Sentinel; RabbitMQ — кластер, **quorum queues**, DLQ + реплей из UI.
+- Внешние вызовы — Polly v8 (retry/CB/timeout/bulkhead); poison-сообщения → DLQ + алерт; chaos-тесты в CI.
+
+```mermaid
+flowchart LR
+    subgraph k8s ["K8s кластер (2+ реплик каждого stateless-сервиса)"]
+        direction TB
+        A1["Gateway x2"] --- A2["Orchestrator x2"]
+        A2 --- A3["Workers (HPA по queue_depth)"]
+    end
+    subgraph data ["Data tier (HA)"]
+        PGH[("PG: Patroni primary + 2 standby")]
+        RMQ3[("RabbitMQ: 3 узла, quorum queues")]
+        RSEN[("Redis Sentinel x3")]
+    end
+    k8s --> data
+```
+
+## 5. Стек и лицензионные решения
+
+Стек из §15: .NET 10 (LTS), C# 14, ASP.NET Core, EF Core 10, PostgreSQL, RabbitMQ, Redis,
+Docker/K8s, DevExpress/DevExtreme, Serilog, OpenTelemetry, Polly, Jint.
+Обоснования выборов: [ADR-0001](../adr/ADR-0001-message-bus.md) (шина),
+[ADR-0002](../adr/ADR-0002-dsl-json-schema.md) (DSL),
+[ADR-0003](../adr/ADR-0003-expression-engine.md) (выражения),
+[ADR-0004](../adr/ADR-0004-durable-orchestration.md) (durability).

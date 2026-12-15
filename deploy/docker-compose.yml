@@ -1,0 +1,59 @@
+# FlowForge dev-стенд M0: инфраструктура; сервисы приложения появятся в M1 (co-hosting §8).
+# RabbitMQ: quorum queues обязательны (§10) — инициализируются политикой M1-миграцией.
+name: flowforge-dev
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: flowforge
+      POSTGRES_PASSWORD: dev-only
+      POSTGRES_DB: flowforge
+    ports: ["5432:5432"]
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U flowforge"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  rabbitmq:
+    image: rabbitmq:4-management-alpine
+    ports: ["5672:5672", "15672:15672"]
+    environment:
+      RABBITMQ_DEFAULT_USER: flowforge
+      RABBITMQ_DEFAULT_PASS: dev-only
+    volumes: [rabbitdata:/var/lib/rabbitmq]
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    ports: ["6379:6379"]
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes: [redisdata:/data]
+
+  # Observability-стек (§11): включается по профилю `docker compose --profile observability up`
+  otel-collector:
+    profiles: [observability]
+    image: otel/opentelemetry-collector-contrib:latest
+    ports: ["4317:4317", "4318:4318"]
+    # конфиг подключается в M5 (observability as code)
+
+  prometheus:
+    profiles: [observability]
+    image: prom/prometheus:latest
+    ports: ["9090:9090"]
+
+  grafana:
+    profiles: [observability]
+    image: grafana/grafana:latest
+    ports: ["3001:3000"]
+
+volumes:
+  pgdata:
+  rabbitdata:
+  redisdata:

@@ -1,40 +1,40 @@
 Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 17
-VisualStudioVersion = 17.0.31903.59
+VisualStudioVersion = 17.0.31903.86
 MinimumVisualStudioVersion = 10.0.40219.1
-Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "FlowForge.Domain", "shared\FlowForge.Domain\FlowForge.Domain.csproj", "{10000000-0000-0000-0000-000000000001}"
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "FlowForge.Contracts", "shared\FlowForge.Contracts\FlowForge.Contracts.csproj", "{800167df-a0dd-5828-90c4-5d6cae7014b5}"
 EndProject
-Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "FlowForge.Contracts", "shared\FlowForge.Contracts\FlowForge.Contracts.csproj", "{10000000-0000-0000-0000-000000000002}"
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "FlowForge.Blocks.Abstractions", "sdk\FlowForge.Blocks.Abstractions\FlowForge.Blocks.Abstractions.csproj", "{9d4dad57-e646-54d2-aa8e-14d83a2734ec}"
 EndProject
-Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "FlowForge.Sdk", "..\sdk\FlowForge.Sdk\FlowForge.Sdk.csproj", "{10000000-0000-0000-0000-000000000003}"
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "FlowForge.Blocks.Sdk", "sdk\FlowForge.Blocks.Sdk\FlowForge.Blocks.Sdk.csproj", "{c5722a00-0719-5d50-b225-60f12a12d540}"
 EndProject
-Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "FlowForge.Gateway", "services\FlowForge.Gateway\FlowForge.Gateway.csproj", "{10000000-0000-0000-0000-000000000004}"
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "FlowForge.Gateway", "services\FlowForge.Gateway\FlowForge.Gateway.csproj", "{4cb12d1e-1edc-5ecb-aaad-75cb5cef61c6}"
 EndProject
-Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "FlowForge.Designer", "services\FlowForge.Designer\FlowForge.Designer.csproj", "{10000000-0000-0000-0000-000000000005}"
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "FlowForge.Designer", "services\FlowForge.Designer\FlowForge.Designer.csproj", "{97697c95-72e8-5f44-ba10-ed678fd65e36}"
 EndProject
-Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "FlowForge.Orchestrator", "services\FlowForge.Orchestrator\FlowForge.Orchestrator.csproj", "{10000000-0000-0000-0000-000000000006}"
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "FlowForge.Orchestrator", "services\FlowForge.Orchestrator\FlowForge.Orchestrator.csproj", "{22604ed5-03e7-5672-be98-2181c298b478}"
 EndProject
-Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "FlowForge.Scheduler", "services\FlowForge.Scheduler\FlowForge.Scheduler.csproj", "{10000000-0000-0000-0000-000000000007}"
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "FlowForge.Scheduler", "services\FlowForge.Scheduler\FlowForge.Scheduler.csproj", "{3ec364c7-be20-565e-91d8-0d5952bf10e9}"
 EndProject
-Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "FlowForge.Workers", "services\FlowForge.Workers\FlowForge.Workers.csproj", "{10000000-0000-0000-0000-000000000008}"
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "FlowForge.Workers", "services\FlowForge.Workers\FlowForge.Workers.csproj", "{b8844f96-ee80-5e49-8b7e-69f57e0b60f7}"
 EndProject
-Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "FlowForge.Sandbox", "services\FlowForge.Sandbox\FlowForge.Sandbox.csproj", "{10000000-0000-0000-0000-000000000009}"
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "FlowForge.Sandbox", "services\FlowForge.Sandbox\FlowForge.Sandbox.csproj", "{39525fb7-9669-5269-a8a1-9648ab2b5d07}"
 EndProject
-Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "FlowForge.DeviceAgent", "services\FlowForge.DeviceAgent\FlowForge.DeviceAgent.csproj", "{10000000-0000-0000-0000-00000000000A}"
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "FlowForge.DeviceAgent", "services\FlowForge.DeviceAgent\FlowForge.DeviceAgent.csproj", "{9d54f6f3-697d-561a-8cf8-6e3ffafc059c}"
 EndProject
-Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "FlowForge.Connectors", "services\FlowForge.Connectors\FlowForge.Connectors.csproj", "{10000000-0000-0000-0000-00000000000B}"
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "FlowForge.Connectors", "services\FlowForge.Connectors\FlowForge.Connectors.csproj", "{28589766-9d02-5c1b-a646-108589fb979d}"
 EndProject
-Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "FlowForge.Identity", "services\FlowForge.Identity\FlowForge.Identity.csproj", "{10000000-0000-0000-0000-00000000000C}"
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "FlowForge.Identity", "services\FlowForge.Identity\FlowForge.Identity.csproj", "{35292c6e-19a4-575e-9c19-22c35bef70b7}"
 EndProject
-Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "FlowForge.Audit", "services\FlowForge.Audit\FlowForge.Audit.csproj", "{10000000-0000-0000-0000-00000000000D}"
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "FlowForge.Audit", "services\FlowForge.Audit\FlowForge.Audit.csproj", "{72265caf-010f-56db-be9a-29107c621014}"
 EndProject
-Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "FlowForge.CredentialHub", "services\FlowForge.CredentialHub\FlowForge.CredentialHub.csproj", "{10000000-0000-0000-0000-00000000000E}"
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "FlowForge.CredentialHub", "services\FlowForge.CredentialHub\FlowForge.CredentialHub.csproj", "{e22337c7-6c58-519e-b307-69aa5525cdb6}"
 EndProject
-Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "FlowForge.BinaryStore", "services\FlowForge.BinaryStore\FlowForge.BinaryStore.csproj", "{10000000-0000-0000-0000-00000000000F}"
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "FlowForge.BinaryStore", "services\FlowForge.BinaryStore\FlowForge.BinaryStore.csproj", "{0156e749-a618-53ab-8f6b-e4a62d8a741d}"
 EndProject
-Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "FlowForge.ChatGateway", "services\FlowForge.ChatGateway\FlowForge.ChatGateway.csproj", "{10000000-0000-0000-0000-000000000010}"
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "FlowForge.ChatGateway", "services\FlowForge.ChatGateway\FlowForge.ChatGateway.csproj", "{8232d285-f72b-58eb-8eda-09ee07794748}"
 EndProject
-Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "FlowForge.Sdk.Tests", "tests\FlowForge.Sdk.Tests\FlowForge.Sdk.Tests.csproj", "{10000000-0000-0000-0000-000000000011}"
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "FlowForge.Core.Tests", "..\tests\FlowForge.Core.Tests\FlowForge.Core.Tests.csproj", "{14bcb5b1-298e-58ec-badb-2df460c437bb}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -42,76 +42,76 @@ Global
 		Release|Any CPU = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(ProjectConfigurationPlatforms) = postSolution
-		{10000000-0000-0000-0000-000000000001}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
-		{10000000-0000-0000-0000-000000000001}.Debug|Any CPU.Build.0 = Debug|Any CPU
-		{10000000-0000-0000-0000-000000000001}.Release|Any CPU.ActiveCfg = Release|Any CPU
-		{10000000-0000-0000-0000-000000000001}.Release|Any CPU.Build.0 = Release|Any CPU
-		{10000000-0000-0000-0000-000000000002}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
-		{10000000-0000-0000-0000-000000000002}.Debug|Any CPU.Build.0 = Debug|Any CPU
-		{10000000-0000-0000-0000-000000000002}.Release|Any CPU.ActiveCfg = Release|Any CPU
-		{10000000-0000-0000-0000-000000000002}.Release|Any CPU.Build.0 = Release|Any CPU
-		{10000000-0000-0000-0000-000000000003}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
-		{10000000-0000-0000-0000-000000000003}.Debug|Any CPU.Build.0 = Debug|Any CPU
-		{10000000-0000-0000-0000-000000000003}.Release|Any CPU.ActiveCfg = Release|Any CPU
-		{10000000-0000-0000-0000-000000000003}.Release|Any CPU.Build.0 = Release|Any CPU
-		{10000000-0000-0000-0000-000000000004}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
-		{10000000-0000-0000-0000-000000000004}.Debug|Any CPU.Build.0 = Debug|Any CPU
-		{10000000-0000-0000-0000-000000000004}.Release|Any CPU.ActiveCfg = Release|Any CPU
-		{10000000-0000-0000-0000-000000000004}.Release|Any CPU.Build.0 = Release|Any CPU
-		{10000000-0000-0000-0000-000000000005}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
-		{10000000-0000-0000-0000-000000000005}.Debug|Any CPU.Build.0 = Debug|Any CPU
-		{10000000-0000-0000-0000-000000000005}.Release|Any CPU.ActiveCfg = Release|Any CPU
-		{10000000-0000-0000-0000-000000000005}.Release|Any CPU.Build.0 = Release|Any CPU
-		{10000000-0000-0000-0000-000000000006}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
-		{10000000-0000-0000-0000-000000000006}.Debug|Any CPU.Build.0 = Debug|Any CPU
-		{10000000-0000-0000-0000-000000000006}.Release|Any CPU.ActiveCfg = Release|Any CPU
-		{10000000-0000-0000-0000-000000000006}.Release|Any CPU.Build.0 = Release|Any CPU
-		{10000000-0000-0000-0000-000000000007}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
-		{10000000-0000-0000-0000-000000000007}.Debug|Any CPU.Build.0 = Debug|Any CPU
-		{10000000-0000-0000-0000-000000000007}.Release|Any CPU.ActiveCfg = Release|Any CPU
-		{10000000-0000-0000-0000-000000000007}.Release|Any CPU.Build.0 = Release|Any CPU
-		{10000000-0000-0000-0000-000000000008}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
-		{10000000-0000-0000-0000-000000000008}.Debug|Any CPU.Build.0 = Debug|Any CPU
-		{10000000-0000-0000-0000-000000000008}.Release|Any CPU.ActiveCfg = Release|Any CPU
-		{10000000-0000-0000-0000-000000000008}.Release|Any CPU.Build.0 = Release|Any CPU
-		{10000000-0000-0000-0000-000000000009}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
-		{10000000-0000-0000-0000-000000000009}.Debug|Any CPU.Build.0 = Debug|Any CPU
-		{10000000-0000-0000-0000-000000000009}.Release|Any CPU.ActiveCfg = Release|Any CPU
-		{10000000-0000-0000-0000-000000000009}.Release|Any CPU.Build.0 = Release|Any CPU
-		{10000000-0000-0000-0000-00000000000A}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
-		{10000000-0000-0000-0000-00000000000A}.Debug|Any CPU.Build.0 = Debug|Any CPU
-		{10000000-0000-0000-0000-00000000000A}.Release|Any CPU.ActiveCfg = Release|Any CPU
-		{10000000-0000-0000-0000-00000000000A}.Release|Any CPU.Build.0 = Release|Any CPU
-		{10000000-0000-0000-0000-00000000000B}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
-		{10000000-0000-0000-0000-00000000000B}.Debug|Any CPU.Build.0 = Debug|Any CPU
-		{10000000-0000-0000-0000-00000000000B}.Release|Any CPU.ActiveCfg = Release|Any CPU
-		{10000000-0000-0000-0000-00000000000B}.Release|Any CPU.Build.0 = Release|Any CPU
-		{10000000-0000-0000-0000-00000000000C}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
-		{10000000-0000-0000-0000-00000000000C}.Debug|Any CPU.Build.0 = Debug|Any CPU
-		{10000000-0000-0000-0000-00000000000C}.Release|Any CPU.ActiveCfg = Release|Any CPU
-		{10000000-0000-0000-0000-00000000000C}.Release|Any CPU.Build.0 = Release|Any CPU
-		{10000000-0000-0000-0000-00000000000D}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
-		{10000000-0000-0000-0000-00000000000D}.Debug|Any CPU.Build.0 = Debug|Any CPU
-		{10000000-0000-0000-0000-00000000000D}.Release|Any CPU.ActiveCfg = Release|Any CPU
-		{10000000-0000-0000-0000-00000000000D}.Release|Any CPU.Build.0 = Release|Any CPU
-		{10000000-0000-0000-0000-00000000000E}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
-		{10000000-0000-0000-0000-00000000000E}.Debug|Any CPU.Build.0 = Debug|Any CPU
-		{10000000-0000-0000-0000-00000000000E}.Release|Any CPU.ActiveCfg = Release|Any CPU
-		{10000000-0000-0000-0000-00000000000E}.Release|Any CPU.Build.0 = Release|Any CPU
-		{10000000-0000-0000-0000-00000000000F}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
-		{10000000-0000-0000-0000-00000000000F}.Debug|Any CPU.Build.0 = Debug|Any CPU
-		{10000000-0000-0000-0000-00000000000F}.Release|Any CPU.ActiveCfg = Release|Any CPU
-		{10000000-0000-0000-0000-00000000000F}.Release|Any CPU.Build.0 = Release|Any CPU
-		{10000000-0000-0000-0000-000000000010}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
-		{10000000-0000-0000-0000-000000000010}.Debug|Any CPU.Build.0 = Debug|Any CPU
-		{10000000-0000-0000-0000-000000000010}.Release|Any CPU.ActiveCfg = Release|Any CPU
-		{10000000-0000-0000-0000-000000000010}.Release|Any CPU.Build.0 = Release|Any CPU
-		{10000000-0000-0000-0000-000000000011}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
-		{10000000-0000-0000-0000-000000000011}.Debug|Any CPU.Build.0 = Debug|Any CPU
-		{10000000-0000-0000-0000-000000000011}.Release|Any CPU.ActiveCfg = Release|Any CPU
-		{10000000-0000-0000-0000-000000000011}.Release|Any CPU.Build.0 = Release|Any CPU
+		{800167df-a0dd-5828-90c4-5d6cae7014b5}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{800167df-a0dd-5828-90c4-5d6cae7014b5}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{800167df-a0dd-5828-90c4-5d6cae7014b5}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{800167df-a0dd-5828-90c4-5d6cae7014b5}.Release|Any CPU.Build.0 = Release|Any CPU
+		{9d4dad57-e646-54d2-aa8e-14d83a2734ec}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{9d4dad57-e646-54d2-aa8e-14d83a2734ec}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{9d4dad57-e646-54d2-aa8e-14d83a2734ec}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{9d4dad57-e646-54d2-aa8e-14d83a2734ec}.Release|Any CPU.Build.0 = Release|Any CPU
+		{c5722a00-0719-5d50-b225-60f12a12d540}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{c5722a00-0719-5d50-b225-60f12a12d540}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{c5722a00-0719-5d50-b225-60f12a12d540}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{c5722a00-0719-5d50-b225-60f12a12d540}.Release|Any CPU.Build.0 = Release|Any CPU
+		{4cb12d1e-1edc-5ecb-aaad-75cb5cef61c6}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{4cb12d1e-1edc-5ecb-aaad-75cb5cef61c6}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{4cb12d1e-1edc-5ecb-aaad-75cb5cef61c6}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{4cb12d1e-1edc-5ecb-aaad-75cb5cef61c6}.Release|Any CPU.Build.0 = Release|Any CPU
+		{97697c95-72e8-5f44-ba10-ed678fd65e36}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{97697c95-72e8-5f44-ba10-ed678fd65e36}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{97697c95-72e8-5f44-ba10-ed678fd65e36}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{97697c95-72e8-5f44-ba10-ed678fd65e36}.Release|Any CPU.Build.0 = Release|Any CPU
+		{22604ed5-03e7-5672-be98-2181c298b478}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{22604ed5-03e7-5672-be98-2181c298b478}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{22604ed5-03e7-5672-be98-2181c298b478}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{22604ed5-03e7-5672-be98-2181c298b478}.Release|Any CPU.Build.0 = Release|Any CPU
+		{3ec364c7-be20-565e-91d8-0d5952bf10e9}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{3ec364c7-be20-565e-91d8-0d5952bf10e9}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{3ec364c7-be20-565e-91d8-0d5952bf10e9}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{3ec364c7-be20-565e-91d8-0d5952bf10e9}.Release|Any CPU.Build.0 = Release|Any CPU
+		{b8844f96-ee80-5e49-8b7e-69f57e0b60f7}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{b8844f96-ee80-5e49-8b7e-69f57e0b60f7}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{b8844f96-ee80-5e49-8b7e-69f57e0b60f7}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{b8844f96-ee80-5e49-8b7e-69f57e0b60f7}.Release|Any CPU.Build.0 = Release|Any CPU
+		{39525fb7-9669-5269-a8a1-9648ab2b5d07}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{39525fb7-9669-5269-a8a1-9648ab2b5d07}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{39525fb7-9669-5269-a8a1-9648ab2b5d07}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{39525fb7-9669-5269-a8a1-9648ab2b5d07}.Release|Any CPU.Build.0 = Release|Any CPU
+		{9d54f6f3-697d-561a-8cf8-6e3ffafc059c}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{9d54f6f3-697d-561a-8cf8-6e3ffafc059c}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{9d54f6f3-697d-561a-8cf8-6e3ffafc059c}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{9d54f6f3-697d-561a-8cf8-6e3ffafc059c}.Release|Any CPU.Build.0 = Release|Any CPU
+		{28589766-9d02-5c1b-a646-108589fb979d}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{28589766-9d02-5c1b-a646-108589fb979d}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{28589766-9d02-5c1b-a646-108589fb979d}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{28589766-9d02-5c1b-a646-108589fb979d}.Release|Any CPU.Build.0 = Release|Any CPU
+		{35292c6e-19a4-575e-9c19-22c35bef70b7}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{35292c6e-19a4-575e-9c19-22c35bef70b7}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{35292c6e-19a4-575e-9c19-22c35bef70b7}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{35292c6e-19a4-575e-9c19-22c35bef70b7}.Release|Any CPU.Build.0 = Release|Any CPU
+		{72265caf-010f-56db-be9a-29107c621014}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{72265caf-010f-56db-be9a-29107c621014}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{72265caf-010f-56db-be9a-29107c621014}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{72265caf-010f-56db-be9a-29107c621014}.Release|Any CPU.Build.0 = Release|Any CPU
+		{e22337c7-6c58-519e-b307-69aa5525cdb6}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{e22337c7-6c58-519e-b307-69aa5525cdb6}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{e22337c7-6c58-519e-b307-69aa5525cdb6}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{e22337c7-6c58-519e-b307-69aa5525cdb6}.Release|Any CPU.Build.0 = Release|Any CPU
+		{0156e749-a618-53ab-8f6b-e4a62d8a741d}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{0156e749-a618-53ab-8f6b-e4a62d8a741d}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{0156e749-a618-53ab-8f6b-e4a62d8a741d}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{0156e749-a618-53ab-8f6b-e4a62d8a741d}.Release|Any CPU.Build.0 = Release|Any CPU
+		{8232d285-f72b-58eb-8eda-09ee07794748}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{8232d285-f72b-58eb-8eda-09ee07794748}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{8232d285-f72b-58eb-8eda-09ee07794748}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{8232d285-f72b-58eb-8eda-09ee07794748}.Release|Any CPU.Build.0 = Release|Any CPU
+		{14bcb5b1-298e-58ec-badb-2df460c437bb}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{14bcb5b1-298e-58ec-badb-2df460c437bb}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{14bcb5b1-298e-58ec-badb-2df460c437bb}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{14bcb5b1-298e-58ec-badb-2df460c437bb}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
-	GlobalSection(SolutionProperties) = preSolution
-		HideSolutionNode = FALSE
+	GlobalSection(ExtensibilityGlobals) = postSolution
+		SolutionGuid = {e434842d-d8a6-562a-a701-0ca4bce3e7c6}
 	EndGlobalSection
 EndGlobal

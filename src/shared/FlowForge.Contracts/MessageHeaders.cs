@@ -1,30 +1,42 @@
 namespace FlowForge.Contracts;
 
 /// <summary>
-/// Заголовки сообщений (§9): обязательные на любом транспорте — RabbitMQ (Wolverine), HTTP, gRPC.
-/// Сквозной traceId до DeviceAgent подтверждается автотестом (§18.11).
+/// Заголовки сообщений шины (§9 Outbox/Inbox ТЗ): messageId, correlationId, traceparent,
+/// tracestate, idempotencyKey, tenantId, workflowId, runId, blockId, schemaVersion.
 /// </summary>
 public static class MessageHeaders
 {
-    public const string MessageId = "x-ff-message-id";
-    public const string CorrelationId = "x-ff-correlation-id";
-    public const string Traceparent = "traceparent"; // W3C
+    public const string MessageId = "messageId";
+    public const string CorrelationId = "correlationId";
+    public const string Traceparent = "traceparent";
     public const string Tracestate = "tracestate";
-    public const string IdempotencyKey = "x-ff-idempotency-key";
-    public const string TenantId = "x-ff-tenant-id";
-    public const string WorkflowId = "x-ff-workflow-id";
-    public const string RunId = "x-ff-run-id";
-    public const string BlockId = "x-ff-block-id";
-    public const string SchemaVersion = "x-ff-schema-version";
+    public const string IdempotencyKey = "idempotencyKey";
+    public const string TenantId = "tenantId";
+    public const string WorkflowId = "workflowId";
+    public const string RunId = "runId";
+    public const string BlockId = "blockId";
+    public const string SchemaVersion = "schemaVersion";
+
+    /// <summary>Обязательный набор для каждого сообщения платформы.</summary>
+    public static readonly string[] Required =
+    [
+        MessageId, CorrelationId, Traceparent, TenantId, WorkflowId, RunId, BlockId, SchemaVersion,
+    ];
 }
 
-/// <summary>События SignalR /hubs/runs и /hubs/chat (§14).</summary>
-public static class RunEventNames
+/// <summary>Телеметрические атрибуты (§11.1): обязательный минимум на каждый log/span/metric.</summary>
+public static class TelemetryAttributes
 {
-    public const string RunStarted = "run.started";
-    public const string BlockStarted = "block.started";
-    public const string BlockCompleted = "block.completed";
-    public const string RunFailed = "run.failed";
-    public const string RunWaiting = "run.waiting";
-    public const string ChatToken = "chat.token";
+    public const string Service = "service.name";
+    public const string ServiceVersion = "service.version";
+    public const string Environment = "deployment.environment";
+    public const string Tenant = "tenant.id";
+    public const string Workflow = "workflow.id";
+    public const string WorkflowVersion = "workflow.version";
+    public const string Run = "run.id";
+    public const string Block = "block.id";
+    public const string BlockType = "block.type";
+    public const string Attempt = "attempt";
+    public const string User = "user.id";
+    public const string Agent = "agent.id";
 }

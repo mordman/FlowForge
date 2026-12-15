@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>14</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>FlowForge.Blocks</RootNamespace>
+    <Description>FlowForge Block SDK — конвейер исполнения блока из 10 middleware (§12 ТЗ), Telemetry, DI.</Description>
+    <PackageId>FlowForge.Blocks.Sdk</PackageId>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\FlowForge.Blocks.Abstractions\FlowForge.Blocks.Abstractions.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Polly v8: retry/circuit breaker в Polly.Core; concurrency limiter (bulkhead/throttle §1.4) в Polly.RateLimiting -->
+    <PackageReference Include="Polly.Core" Version="8.5.0" />
+    <PackageReference Include="Polly.RateLimiting" Version="8.5.0" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.0" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.0" />
+    <PackageReference Include="System.Diagnostics.DiagnosticSource" Version="10.0.0" />
+  </ItemGroup>
+
+</Project>
