@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <RootNamespace>FlowForge.Gateway</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\shared\FlowForge.Domain\FlowForge.Domain.csproj" />
+    <ProjectReference Include="..\..\shared\FlowForge.Contracts\FlowForge.Contracts.csproj" />
+    <ProjectReference Include="..\..\..\sdk\FlowForge.Sdk\FlowForge.Sdk.csproj" />
+  </ItemGroup>
+</Project>
