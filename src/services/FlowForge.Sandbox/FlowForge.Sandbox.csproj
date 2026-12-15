@@ -10,7 +10,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\shared\FlowForge.Contracts\FlowForge.Contracts.csproj" />
-    <ProjectReference Include="..\..\..\sdk\FlowForge.Sdk\FlowForge.Sdk.csproj" />
+    <ProjectReference Include="..\..\sdk\FlowForge.Blocks.Sdk\FlowForge.Blocks.Sdk.csproj" />
   </ItemGroup>
 
 </Project>
