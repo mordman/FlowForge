@@ -256,7 +256,7 @@ public sealed class ExpressionEngine
         return ctx.SecretResolver(name);
     }
 
-    private static JsonObject? ToJsonObject(IReadOnlyDictionary<string, object?> values)
+    private static JsonObject? ToJsonObject<TValue>(IReadOnlyDictionary<string, TValue> values)
     {
         if (values.Count == 0) return [];
         var obj = new JsonObject();
