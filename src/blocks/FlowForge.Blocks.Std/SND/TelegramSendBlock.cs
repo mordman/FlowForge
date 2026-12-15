@@ -42,7 +42,7 @@ public sealed class TelegramSendBlock : IBlock
             ?? throw new InvalidOperationException("SND.TelegramSend: в креде нет поля botToken");
 
         string api;
-        HttpContent payload;
+        HttpContent? payload = null;
         Stream? binaryStream = null;
         try
         {
@@ -94,7 +94,7 @@ public sealed class TelegramSendBlock : IBlock
         finally
         {
             binaryStream?.Dispose();
-            payload.Dispose();
+            payload?.Dispose();
         }
     }
 }
