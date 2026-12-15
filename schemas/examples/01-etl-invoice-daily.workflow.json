@@ -1,0 +1,70 @@
+{
+  "schemaVersion": "1.0",
+  "metadata": {
+    "id": "etl-invoice-daily",
+    "name": "Ежедневный ETL счетов",
+    "description": "Эталонный сценарий (б) из критериев приёмки: CronTrigger → ReadCsv → FilterRows → ForEach(perItem, onError=continueErrorOutput) → SplitOut → Limit → WriteCsv → TelegramSend + обработка ошибок",
+    "version": "1.0.0",
+    "author": "FlowForge M0",
+    "tags": ["etalon", "m1", "etl"]
+  },
+  "params": [
+    { "name": "sourcePath", "type": "string", "title": "Путь к исходному CSV", "default": "/data/in/invoices.csv" },
+    { "name": "targetPath", "type": "string", "title": "Путь к результату", "default": "/data/out/invoices-clean.csv" },
+    { "name": "telegramCred", "type": "secret", "title": "Учётная запись Telegram (ссылка cred://)", "required": true }
+  ],
+  "vars": [
+    { "name": "rejected", "scope": "run", "value": 0 }
+  ],
+  "settings": {
+    "timezone": "Europe/Moscow",
+    "executionTimeoutMs": 3600000,
+    "maxConcurrency": 10,
+    "retentionDays": 30,
+    "errorWorkflowId": "wf-error-handler"
+  },
+  "environments": {
+    "dev": { "sourcePath": "/data/dev/invoices.csv", "targetPath": "/data/dev/out.csv" },
+    "prod": { "sourcePath": "/data/prod/invoices.csv", "targetPath": "/data/prod/out.csv" }
+  },
+  "graph": {
+    "nodes": [
+      { "id": "cron", "type": "TIM.CronTrigger", "version": "1.0.0", "title": "Каждый день в 06:00", "config": { "expr": "0 6 * * *", "misfire": "catchUpOne", "overlap": "skip" } },
+      { "id": "read", "type": "ETL.ReadCsv", "version": "1.0.0", "title": "Чтение CSV", "config": { "path": "={{ $params.sourcePath }}", "encoding": "utf-8", "delimiter": ";" } },
+      { "id": "filter", "type": "ETL.FilterRows", "version": "1.0.0", "title": "Только положительные суммы", "config": { "expr": "={{ $json.amount > 0 }}" },
+        "policies": { "timeoutMs": 30000 } },
+      { "id": "foreach", "type": "FLW.ForEach", "version": "1.0.0", "title": "Обработка построчно", "itemMode": "perItem", "onError": "continueErrorOutput",
+        "config": { "parallel": 2 },
+        "policies": { "retryOnFail": { "times": 2, "intervalMs": 1000, "backoff": "exponential" }, "timeoutMs": 60000 },
+        "checkpoint": true,
+        "idempotencyKey": "{{ $execution.id }}:foreach:{{ $item.index }}" },
+      { "id": "split", "type": "ETL.SplitOut", "version": "1.0.0", "title": "Строки счёта → отдельные items", "config": { "field": "lines" } },
+      { "id": "limit", "type": "ETL.Limit", "version": "1.0.0", "title": "Первые 100 items", "config": { "keep": 100 } },
+      { "id": "write", "type": "ETL.WriteCsv", "version": "1.0.0", "title": "Запись CSV", "config": { "path": "={{ $params.targetPath }}", "overwrite": true },
+        "policies": { "timeoutMs": 120000 } },
+      { "id": "notify", "type": "SND.TelegramSend", "version": "1.0.0", "title": "Уведомление в Telegram",
+        "config": { "chatId": "-1001234567890", "text": "Обработано строк: {{ $('write').all().length }}, отклонено: {{ $vars.rejected }}", "credentialRef": "cred://telegram-bot" },
+        "policies": { "retryOnFail": { "times": 3, "intervalMs": 2000, "backoff": "fixed" }, "timeoutMs": 15000 } },
+      { "id": "logerr", "type": "OPS.Log", "version": "1.0.0", "title": "Журнал ошибочных items",
+        "itemMode": "perItem", "config": { "level": "Warning", "message": "Отклонён item: {{ $json.error.code }}" } }
+    ],
+    "edges": [
+      { "from": "cron:main", "to": "read" },
+      { "from": "read", "to": "filter" },
+      { "from": "filter", "to": "foreach" },
+      { "from": "foreach:main", "to": "split" },
+      { "from": "split", "to": "limit" },
+      { "from": "limit", "to": "write" },
+      { "from": "write", "to": "notify" },
+      { "from": "foreach:error", "to": "logerr", "title": "error-items идут data-ребром с error-порта (onError=continueErrorOutput; onFailure control-рёбра не активируются)" }
+    ]
+  },
+  "layout": {
+    "visualGroups": [
+      { "id": "vg1", "title": "ETL-конвейер", "collapsed": false, "children": ["read", "filter", "foreach"], "color": "#E8F0FE", "notes": "Сворачивание — только визуальное, семантика исполнения не меняется" }
+    ]
+  },
+  "eventHandlers": [
+    { "event": "onRunFailed", "action": "runWorkflow", "workflowId": "wf-error-handler", "payload": { "includeBlockContext": true } }
+  ]
+}

@@ -1,0 +1,201 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://flowforge.dev/schemas/workflow-dsl-1.0.schema.json",
+  "title": "FlowForge Workflow DSL",
+  "description": "Единый JSON-документ Сценария FlowForge. Терминология: Node → Блок, Workflow → Сценарий, Execution → Запуск (Run).",
+  "type": "object",
+  "required": ["schemaVersion", "metadata", "graph"],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": { "const": "1.0" },
+    "metadata": { "$ref": "#/$defs/metadata" },
+    "params": { "type": "array", "items": { "$ref": "#/$defs/param" } },
+    "vars": { "type": "array", "items": { "$ref": "#/$defs/varDef" } },
+    "settings": { "$ref": "#/$defs/settings" },
+    "environments": {
+      "type": "object",
+      "description": "Переопределение параметров по окружениям dev/test/prod",
+      "additionalProperties": { "type": "object" }
+    },
+    "graph": { "$ref": "#/$defs/graph" },
+    "layout": { "$ref": "#/$defs/layout" },
+    "eventHandlers": { "type": "array", "items": { "$ref": "#/$defs/eventHandler" } }
+  },
+  "$defs": {
+    "semver": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$" },
+    "identifier": { "type": "string", "pattern": "^[a-zA-Z][a-zA-Z0-9_-]{0,63}$" },
+    "endpoint": { "type": "string", "pattern": "^[a-zA-Z][a-zA-Z0-9_-]{0,63}(:[a-zA-Z][a-zA-Z0-9_-]{0,63})?$", "description": "nodeId или nodeId:port" },
+    "metadata": {
+      "type": "object",
+      "required": ["id", "name", "version"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{2,63}$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "description": { "type": "string" },
+        "version": { "$ref": "#/$defs/semver" },
+        "author": { "type": "string" },
+        "tags": { "type": "array", "items": { "type": "string" } },
+        "template": { "type": "boolean", "default": false }
+      }
+    },
+    "param": {
+      "type": "object",
+      "required": ["name", "type"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string", "pattern": "^[a-zA-Z_][a-zA-Z0-9_]*$" },
+        "type": { "enum": ["string", "number", "boolean", "json", "date", "secret"] },
+        "title": { "type": "string" },
+        "default": {},
+        "required": { "type": "boolean", "default": false }
+      }
+    },
+    "varDef": {
+      "type": "object",
+      "required": ["name", "scope"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string", "pattern": "^[a-zA-Z_][a-zA-Z0-9_]*$" },
+        "scope": { "enum": ["run", "workflowStatic", "project", "env"] },
+        "value": {}
+      }
+    },
+    "settings": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "timezone": { "type": "string", "default": "Europe/Moscow" },
+        "executionTimeoutMs": { "type": "integer", "minimum": 1000, "default": 3600000 },
+        "maxConcurrency": { "type": "integer", "minimum": 1, "default": 10 },
+        "saveManualExecutions": { "type": "boolean", "default": true },
+        "saveErrorExecutions": { "type": "boolean", "default": true },
+        "retentionDays": { "type": "integer", "minimum": 1, "default": 30 },
+        "errorWorkflowId": { "type": "string" },
+        "webhookResponseMode": { "enum": ["immediate202", "waitForResponseNode", "stream"] },
+        "pollingIntervalMs": { "type": "integer", "minimum": 1000, "default": 60000 },
+        "rateLimit": { "$ref": "#/$defs/rateLimit" }
+      }
+    },
+    "rateLimit": {
+      "type": "object",
+      "required": ["rps"],
+      "additionalProperties": false,
+      "properties": {
+        "rps": { "type": "integer", "minimum": 1 },
+        "burst": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "graph": {
+      "type": "object",
+      "required": ["nodes", "edges"],
+      "additionalProperties": false,
+      "properties": {
+        "nodes": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/node" } },
+        "edges": { "type": "array", "items": { "$ref": "#/$defs/edge" } }
+      }
+    },
+    "node": {
+      "type": "object",
+      "required": ["id", "type"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/identifier" },
+        "type": { "type": "string", "pattern": "^[A-Z]{2,4}\\.[A-Za-z][A-Za-z0-9]*$" },
+        "version": { "$ref": "#/$defs/semver" },
+        "kind": { "enum": ["block", "group", "subworkflow"], "default": "block" },
+        "title": { "type": "string" },
+        "notes": { "type": "string" },
+        "tags": { "type": "array", "items": { "type": "string" } },
+        "activation": { "enum": ["any", "all"], "default": "any", "description": "all — ждать партию на каждую активную входную ветвь" },
+        "missingBranchPolicy": { "enum": ["wait", "skip", "empty"], "default": "wait" },
+        "itemMode": { "enum": ["allItems", "perItem"], "default": "allItems" },
+        "executeOnce": { "type": "boolean", "default": false },
+        "alwaysOutputData": { "type": "boolean", "default": false },
+        "onError": { "enum": ["stopWorkflow", "continueRegularOutput", "continueErrorOutput"], "default": "stopWorkflow" },
+        "continueOnFail": { "type": "boolean", "default": false, "description": "Устаревший алиас onError=continueRegularOutput" },
+        "propagateFailureToControlEdges": { "type": "boolean", "default": false },
+        "config": { "type": "object" },
+        "policies": { "$ref": "#/$defs/policies" },
+        "idempotencyKey": { "type": "string", "description": "Выражение; стабильный ключ, не включает attempt" },
+        "checkpoint": { "type": "boolean", "default": true },
+        "mode": { "enum": ["sequential", "parallel"], "description": "Только для kind=group" },
+        "concurrency": { "type": "integer", "minimum": 1, "description": "Только для kind=group" },
+        "children": { "type": "array", "items": { "$ref": "#/$defs/identifier" }, "description": "Только для kind=group" },
+        "boundaryPorts": { "type": "object", "properties": { "in": { "type": "array", "items": { "type": "string" } }, "out": { "type": "array", "items": { "type": "string" } } } },
+        "overrides": { "$ref": "#/$defs/policies", "description": "Только для kind=group: defaults для потомков" }
+      }
+    },
+    "policies": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "timeoutMs": { "type": "integer", "minimum": 100 },
+        "retryOnFail": { "$ref": "#/$defs/retryPolicy" },
+        "circuitBreaker": {
+          "type": "object",
+          "required": ["failureThreshold", "breakMs"],
+          "properties": { "failureThreshold": { "type": "integer", "minimum": 1 }, "samplingWindowMs": { "type": "integer", "minimum": 1000 }, "breakMs": { "type": "integer", "minimum": 1000 } }
+        },
+        "throttle": { "type": "object", "required": ["maxParallel"], "properties": { "maxParallel": { "type": "integer", "minimum": 1 } } },
+        "bulkhead": { "type": "object", "required": ["maxParallel"], "properties": { "maxParallel": { "type": "integer", "minimum": 1 }, "queueSize": { "type": "integer", "minimum": 0 } } },
+        "onError": { "enum": ["stopWorkflow", "continueRegularOutput", "continueErrorOutput"] }
+      }
+    },
+    "retryPolicy": {
+      "type": "object",
+      "required": ["times"],
+      "additionalProperties": false,
+      "properties": {
+        "times": { "type": "integer", "minimum": 1, "maximum": 10 },
+        "intervalMs": { "type": "integer", "minimum": 0, "default": 1000 },
+        "backoff": { "enum": ["fixed", "linear", "exponential"], "default": "exponential" },
+        "jitterMs": { "type": "integer", "minimum": 0, "default": 0 }
+      }
+    },
+    "edge": {
+      "type": "object",
+      "required": ["from", "to"],
+      "additionalProperties": false,
+      "properties": {
+        "from": { "$ref": "#/$defs/endpoint" },
+        "to": { "$ref": "#/$defs/endpoint" },
+        "type": { "enum": ["data", "control"], "default": "data" },
+        "condition": { "enum": ["onSuccess", "onFailure", "onCompletion", "expression"], "default": "onSuccess" },
+        "expression": { "type": "string", "description": "Обязательно при condition=expression" },
+        "title": { "type": "string" }
+      }
+    },
+    "layout": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "visualGroups": { "type": "array", "items": { "$ref": "#/$defs/visualGroup" } }
+      }
+    },
+    "visualGroup": {
+      "type": "object",
+      "required": ["id", "title", "children"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/identifier" },
+        "title": { "type": "string" },
+        "color": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+        "collapsed": { "type": "boolean", "default": false },
+        "children": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/identifier" } },
+        "notes": { "type": "string" }
+      }
+    },
+    "eventHandler": {
+      "type": "object",
+      "required": ["event", "action"],
+      "additionalProperties": false,
+      "properties": {
+        "event": { "enum": ["onRunFailed", "onRunCompleted", "onBlockFailed", "onRunWaiting", "onCustom"] },
+        "action": { "enum": ["runWorkflow", "sendNotification", "compensate", "log", "throw"] },
+        "workflowId": { "type": "string" },
+        "payload": { "type": "object" }
+      }
+    }
+  }
+}
