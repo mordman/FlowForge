@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using FlowForge.Blocks;
 using Microsoft.Extensions.DependencyInjection;
+using Xunit;
 
 namespace FlowForge.Core.Tests;
 
