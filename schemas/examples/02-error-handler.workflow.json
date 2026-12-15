@@ -1,0 +1,39 @@
+{
+  "schemaVersion": "1.0",
+  "metadata": {
+    "id": "wf-error-handler",
+    "name": "Сценарий ошибок: обработка падений Run",
+    "description": "Эталонный сценарий ошибок (§3.4): ErrorTrigger → EmailSend; контекст ошибки в payload; глубина ≤ 3, без рекурсивного триггера",
+    "version": "1.0.0",
+    "author": "FlowForge M0",
+    "tags": ["etalon", "error-workflow"]
+  },
+  "params": [
+    { "name": "opsEmail", "type": "string", "title": "E-mail дежурной группы", "default": "ops@example.com" },
+    { "name": "smtpCred", "type": "secret", "title": "Учётка SMTP (ссылка cred://)", "required": true }
+  ],
+  "settings": {
+    "executionTimeoutMs": 60000,
+    "saveErrorExecutions": true
+  },
+  "graph": {
+    "nodes": [
+      { "id": "errin", "type": "FLW.ErrorTrigger", "version": "1.0.0", "title": "Вход ошибки",
+        "config": { "includeBlockContext": true, "includeLastCheckpoint": true } },
+      { "id": "mail", "type": "SND.EmailSend", "version": "1.0.0", "title": "Извещение дежурному",
+        "config": {
+          "to": "={{ $params.opsEmail }}",
+          "subject": "[FlowForge] Run failed: {{ $('errin').item.json.workflow.name }}",
+          "body": "Код: {{ $('errin').item.json.error.code }}\nRun: {{ $('errin').item.json.runId }}\nБлок: {{ $('errin').item.json.blockId }} ({{ $('errin').item.json.blockType }})\nПопыток: {{ $('errin').item.json.attempt }}",
+          "credentialRef": "cred://smtp"
+        },
+        "policies": { "retryOnFail": { "times": 2, "intervalMs": 5000, "backoff": "fixed" }, "timeoutMs": 30000 } },
+      { "id": "audit", "type": "OPS.AuditEvent", "version": "1.0.0", "title": "Аудит-след",
+        "config": { "action": "run.failed", "target": "={{ $('errin').item.json.runId }}" } }
+    ],
+    "edges": [
+      { "from": "errin:main", "to": "mail" },
+      { "from": "mail", "to": "audit" }
+    ]
+  }
+}
