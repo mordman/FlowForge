@@ -285,10 +285,12 @@ public sealed class ExpressionEngine
 
     private static string JsLiteral(string? value) => value is null ? "null" : JsonSerializer.Serialize(value);
 
-    private static object ToClrNumber(double d) =>
-        double.IsFinite(d) && Math.Abs(d) < 9_007_199_254_740_992.0 && Math.Floor(d) == d
-            ? (long)d
-            : d;
+    private static object ToClrNumber(double d)
+    {
+        if (double.IsFinite(d) && Math.Abs(d) < 9_007_199_254_740_992.0 && Math.Floor(d) == d)
+            return (long)d;
+        return d;
+    }
 
     private static JsonNode? ToJsonNode(object? value) => value switch
     {

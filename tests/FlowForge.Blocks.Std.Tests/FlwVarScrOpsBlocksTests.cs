@@ -214,7 +214,7 @@ public sealed class FlwVarScrOpsBlocksTests
         var result = await GetVariable.ExecuteAsync(
             TestBlocks.Ctx(TestBlocks.Json("""{ "name": "total" }"""), items, vars), CancellationToken.None);
 
-        Assert.Equal(42, (int)TestBlocks.Output(result)[0].Json["value"]!);
+        Assert.Equal(42L, (long)TestBlocks.Output(result)[0].Json["value"]!);
     }
 
     [Fact]
@@ -264,7 +264,7 @@ public sealed class FlwVarScrOpsBlocksTests
 
         var result = await Expression.ExecuteAsync(TestBlocks.Ctx(config, items), CancellationToken.None);
 
-        Assert.Equal(42, (int)TestBlocks.Output(result)[0].Json["result"]!);
+        Assert.Equal(42L, (long)TestBlocks.Output(result)[0].Json["result"]!);
     }
 
     [Fact]

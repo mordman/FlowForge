@@ -70,8 +70,9 @@ public sealed class EtlBlocksTests
         var result = await ReadCsv.ExecuteAsync(TestBlocks.Ctx(config, items), CancellationToken.None);
 
         var rows = TestBlocks.Output(result);
-        Assert.Equal(2, rows.Count);
+        Assert.Equal(3, rows.Count);
         Assert.Equal(0, (int)rows[0].Json["row"]!);
+        Assert.Equal("x", rows[0].Json["values"]!.AsArray()[0]!.ToString());
     }
 
     [Fact]
@@ -172,7 +173,7 @@ public sealed class EtlBlocksTests
 
         var built = TestBlocks.Output(result);
         Assert.Single(built);
-        Assert.Equal(50, (int)built[0].Json["total"]!);
+        Assert.Equal(50L, (long)built[0].Json["total"]!);
         Assert.Equal("Price: 10", built[0].Json["label"]!.ToString());
     }
 
@@ -192,7 +193,7 @@ public sealed class EtlBlocksTests
         var mapped = TestBlocks.Output(result);
         Assert.Single(mapped);
         Assert.Equal("Ada", mapped[0].Json["fullName"]!.ToString());
-        Assert.Equal(37, (int)mapped[0].Json["nextAge"]!);
+        Assert.Equal(37L, (long)mapped[0].Json["nextAge"]!);
         Assert.False(mapped[0].Json.ContainsKey("user"));
     }
 
@@ -242,8 +243,8 @@ public sealed class EtlBlocksTests
 
         var set = TestBlocks.Output(result);
         Assert.Single(set);
-        Assert.Equal(50, (int)set[0].Json["total"]!);
-        Assert.Equal(10, (int)set[0].Json["unitPrice"]!);
+        Assert.Equal(50L, (long)set[0].Json["total"]!);
+        Assert.Equal(10L, (long)set[0].Json["unitPrice"]!);
         Assert.False(set[0].Json.ContainsKey("price"));
         Assert.False(set[0].Json.ContainsKey("qty"));
     }

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text.Json.Nodes;
 
 namespace FlowForge.Blocks;
@@ -8,10 +9,12 @@ public sealed record BlockSchema(
     string Version,
     JsonObject Json)
 {
-    /// <summary>Схема из встроенного ресурса сборки (напр. "CUSTOM.InnValidator.schema.json").</summary>
+    /// <summary>Схема из встроенного ресурса СБОРКИ ВЫЗЫВАЮЩЕГО БЛОКА (напр. "CUSTOM.InnValidator.schema.json") —
+    /// так блоки внешних пакетов (§5.4) несут свои схемы в своих сборках.</summary>
     public static BlockSchema FromResource(string resourceId, string version = "1.0.0")
     {
-        var asm = typeof(BlockSchema).Assembly;
+        var frame = new StackTrace(1, fNeedFileInfo: false).GetFrame(0);
+        var asm = frame?.GetMethod()?.DeclaringType?.Assembly ?? typeof(BlockSchema).Assembly;
         var resourceName = $"{asm.GetName().Name}.{resourceId}";
         using var stream = asm.GetManifestResourceStream(resourceName)
             ?? throw new InvalidOperationException($"Embedded schema not found: {resourceName}");

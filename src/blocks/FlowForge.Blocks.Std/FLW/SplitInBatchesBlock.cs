@@ -35,9 +35,9 @@ public sealed class SplitInBatchesBlock : IBlock
 
         if (cursor >= items.Count)
         {
+            var done = Accumulate(ctx, accumKey);
             ctx.Vars.Set(cursorKey, 0, "run");
             ctx.Vars.Set(accumKey, new List<JsonObject>(), "run");
-            var done = Accumulate(ctx, accumKey);
             return Task.FromResult(new BlockResult(
                 new Dictionary<string, List<Item>> { ["done"] = [.. done] }));
         }
