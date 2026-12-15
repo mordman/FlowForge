@@ -20,9 +20,13 @@ public sealed class RegistryAndInnValidatorTests
 
         var registry = provider.GetRequiredService<BlockRegistry>();
 
-        Assert.Equal(24, registry.List().Count);
+        Assert.Equal(39, registry.List().Count);
         Assert.True(registry.Exists("ETL.ReadCsv"));
         Assert.True(registry.Exists("FLW.Merge"));
+        Assert.True(registry.Exists("FS.ReadFile"));
+        Assert.True(registry.Exists("ZIP.ExtractZip"));
+        Assert.True(registry.Exists("NET.HttpRequest"));
+        Assert.True(registry.Exists("DB.Upsert"));
         Assert.True(registry.Exists("SCR.JavaScript"));
         Assert.True(registry.Exists("CUSTOM.InnValidator"));
         Assert.IsType<ReadCsvBlock>(registry.Resolve("ETL.ReadCsv"));
