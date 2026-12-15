@@ -91,7 +91,8 @@ public sealed partial class LocalFileStorage(StorageOptions options) : IFileStor
             throw new InvalidOperationException("IFileStorage: путь пуст");
         var full = Path.GetFullPath(Path.Combine(_root, path.TrimStart('/')));
         var prefix = _root.EndsWith(Path.DirectorySeparatorChar) ? _root : _root + Path.DirectorySeparatorChar;
-        if (!full.StartsWith(prefix, StringComparison.Ordinal))
+        // сам корень допустим (листинг "."), побег за корень — нет (root-jail §4.1)
+        if (full != _root && !full.StartsWith(prefix, StringComparison.Ordinal))
             throw new InvalidOperationException(
                 $"IFileStorage: путь '{path}' выходит за корень {Root} (root-jail, §4.1)");
         return full;

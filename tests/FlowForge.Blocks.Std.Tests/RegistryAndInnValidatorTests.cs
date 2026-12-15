@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using FlowForge.Blocks;
+using FlowForge.Storage;
 using FlowForge.Blocks.Std;
 using FlowForge.Examples;
 using Microsoft.Extensions.DependencyInjection;
@@ -15,6 +16,7 @@ public sealed class RegistryAndInnValidatorTests
     {
         var services = new ServiceCollection()
             .AddStandardBlocks()
+            .AddFlowForgeStorage()
             .AddBlock<InnValidatorBlock>();
         using var provider = services.BuildServiceProvider();
 
@@ -35,7 +37,7 @@ public sealed class RegistryAndInnValidatorTests
     [Fact]
     public void Registry_unknown_block_throws()
     {
-        var services = new ServiceCollection().AddStandardBlocks();
+        var services = new ServiceCollection().AddStandardBlocks().AddFlowForgeStorage();
         using var provider = services.BuildServiceProvider();
 
         var registry = provider.GetRequiredService<BlockRegistry>();
@@ -45,7 +47,7 @@ public sealed class RegistryAndInnValidatorTests
     [Fact]
     public void Registry_descriptor_carries_category_and_schema()
     {
-        var services = new ServiceCollection().AddStandardBlocks();
+        var services = new ServiceCollection().AddStandardBlocks().AddFlowForgeStorage();
         using var provider = services.BuildServiceProvider();
 
         var registry = provider.GetRequiredService<BlockRegistry>();

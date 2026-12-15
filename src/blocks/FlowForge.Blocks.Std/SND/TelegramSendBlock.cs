@@ -43,49 +43,58 @@ public sealed class TelegramSendBlock : IBlock
 
         string api;
         HttpContent payload;
-        if (ctx.Config.Get<string>("binaryRef") is { } referenceTemplate)
+        Stream? binaryStream = null;
+        try
         {
-            var reference = Engine.Interpolate(referenceTemplate, ectx);
-            var fileName = Engine.Interpolate(ctx.Config.Get<string>("fileName") ?? "file", ectx);
-            api = "https://api.telegram.org/bot" + token + "/sendDocument";
-            await using var content = await ctx.Binary.GetAsync(reference, ct);
-            var form = new MultipartFormDataContent
+            if (ctx.Config.Get<string>("binaryRef") is { } referenceTemplate)
             {
-                { new StringContent(chatId), "chat_id" },
-            };
-            var fileContent = new StreamContent(content);
-            fileContent.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
-            form.Add(fileContent, "document", fileName);
-            payload = form;
-        }
-        else
-        {
-            var text = Engine.Interpolate(
-                ctx.Config.Get<string>("text") ?? throw new InvalidOperationException("SND.TelegramSend: нужен text или binaryRef"),
-                ectx);
-            api = "https://api.telegram.org/bot" + token + "/sendMessage";
-            payload = new StringContent(
-                new JsonObject { ["chat_id"] = chatId, ["text"] = text }.ToJsonString(),
-                Encoding.UTF8, "application/json");
-        }
-
-        using var client = ctx.Http.CreateClient("blocks");
-        using var response = await client.PostAsync(api, payload, ct);
-        var responseBody = await response.Content.ReadAsStringAsync(ct);
-        if (!response.IsSuccessStatusCode)
-            throw new InvalidOperationException($"SND.TelegramSend: Telegram API HTTP {(int)response.StatusCode}");
-
-        var result = JsonNode.Parse(responseBody)?.AsObject();
-        var ok = result is not null && result["ok"]?.GetValue<bool>() is true;
-
-        return new BlockResult(new Dictionary<string, List<Item>>
-        {
-            ["main"] = [new Item(new JsonObject
+                var reference = Engine.Interpolate(referenceTemplate, ectx);
+                var fileName = Engine.Interpolate(ctx.Config.Get<string>("fileName") ?? "file", ectx);
+                api = "https://api.telegram.org/bot" + token + "/sendDocument";
+                binaryStream = await ctx.Binary.GetAsync(reference, ct);
+                var form = new MultipartFormDataContent
+                {
+                    { new StringContent(chatId), "chat_id" },
+                };
+                var fileContent = new StreamContent(binaryStream);
+                fileContent.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
+                form.Add(fileContent, "document", fileName);
+                payload = form;
+            }
+            else
             {
-                ["chatId"] = chatId,
-                ["sent"] = ok,
-                ["messageId"] = result?["result"]?.AsObject()?["message_id"]?.GetValue<long>(),
-            })],
-        });
+                var text = Engine.Interpolate(
+                    ctx.Config.Get<string>("text") ?? throw new InvalidOperationException("SND.TelegramSend: нужен text или binaryRef"),
+                    ectx);
+                api = "https://api.telegram.org/bot" + token + "/sendMessage";
+                payload = new StringContent(
+                    new JsonObject { ["chat_id"] = chatId, ["text"] = text }.ToJsonString(),
+                    Encoding.UTF8, "application/json");
+            }
+
+            using var client = ctx.Http.CreateClient("blocks");
+            using var response = await client.PostAsync(api, payload, ct);
+            var responseBody = await response.Content.ReadAsStringAsync(ct);
+            if (!response.IsSuccessStatusCode)
+                throw new InvalidOperationException($"SND.TelegramSend: Telegram API HTTP {(int)response.StatusCode}");
+
+            var result = JsonNode.Parse(responseBody)?.AsObject();
+            var ok = result is not null && result["ok"]?.GetValue<bool>() is true;
+
+            return new BlockResult(new Dictionary<string, List<Item>>
+            {
+                ["main"] = [new Item(new JsonObject
+                {
+                    ["chatId"] = chatId,
+                    ["sent"] = ok,
+                    ["messageId"] = result?["result"]?.AsObject()?["message_id"]?.GetValue<long>(),
+                })],
+            });
+        }
+        finally
+        {
+            binaryStream?.Dispose();
+            payload.Dispose();
+        }
     }
 }
