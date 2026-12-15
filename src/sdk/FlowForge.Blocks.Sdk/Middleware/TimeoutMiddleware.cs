@@ -13,7 +13,7 @@ public sealed class TimeoutMiddleware : IBlockMiddleware
             return await next(ctx, ct);
 
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        linked.CancelAfter(timeoutMs);
+        linked.CancelAfter(timeoutMs.Value);
         try
         {
             return await next(ctx, linked.Token);

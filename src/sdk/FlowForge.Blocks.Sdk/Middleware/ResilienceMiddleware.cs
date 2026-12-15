@@ -20,7 +20,11 @@ public sealed class ResilienceMiddleware(
 
         try
         {
-            return await pipeline.ExecuteAsync(token => next(ctx, token), ct);
+            // Polly v8: колбэк возвращает ValueTask<T>; параметр типизирован явно,
+            // чтобы не выбиралась перегрузка с ResilienceContext (CS1503)
+            return await pipeline.ExecuteAsync(
+                (CancellationToken token) => new ValueTask<BlockResult>(next(ctx, token)),
+                ct);
         }
         catch (OperationCanceledException)
         {
