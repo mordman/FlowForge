@@ -271,8 +271,9 @@ public sealed class ExpressionEngineTests
     }
 
     [Fact]
-    public void Huge_allocation_hits_memory_limit()
+    public void Huge_string_is_cut_by_limits()
     {
+        // 20 МБ строки: бюджет памяти песочницы + лимит результата 1 МБ — оба ниже
         var ex = Assert.Throws<ExpressionException>(
             () => Engine.Evaluate("={{ 'x'.repeat(20000000) }}", Ctx()));
         Assert.StartsWith("EXPR_ERROR", ex.Message);

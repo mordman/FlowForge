@@ -151,7 +151,7 @@ public sealed class ExpressionEngine
             var type = engine.Evaluate("typeof __ffResult").AsString();
             return type switch
             {
-                "string" => engine.Evaluate("__ffResult").AsString(),
+                "string" => CheckedString(engine),
                 "boolean" => engine.Evaluate("__ffResult").AsBoolean(),
                 "number" => ToClrNumber(engine.Evaluate("__ffResult").AsNumber()),
                 "object" => StringifyResult(engine),
@@ -163,6 +163,15 @@ public sealed class ExpressionEngine
         {
             throw Wrap(ex);
         }
+    }
+
+    private string CheckedString(Engine engine)
+    {
+        var value = engine.Evaluate("__ffResult").AsString();
+        if (value.Length > _options.MaxResultBytes)
+            throw new ExpressionException(
+                $"{ExpressionException.ErrorCode}: результат превышает {_options.MaxResultBytes} байт");
+        return value;
     }
 
     private JsonNode? StringifyResult(Engine engine)
