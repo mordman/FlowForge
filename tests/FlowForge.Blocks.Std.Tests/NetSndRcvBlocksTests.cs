@@ -167,7 +167,8 @@ public sealed class NetSndRcvBlocksTests
             """), TestBlocks.Items($$"""{ "no": 7, "attachment": "{{ reference }}" }"""),
             credentials: hub, binary: binaries.AsPort()), CancellationToken.None);
 
-        var delivery = Assert.NotNull(smtp.LastDelivery);
+        Assert.NotNull(smtp.LastDelivery);
+        var delivery = smtp.LastDelivery!;
         Assert.Equal("smtp.example.test", delivery.Host);
         Assert.Equal(587, delivery.Port);
         Assert.Equal("bot@example.test", delivery.From);
