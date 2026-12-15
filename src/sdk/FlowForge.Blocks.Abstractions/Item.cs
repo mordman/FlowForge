@@ -13,11 +13,12 @@ public sealed class Item(JsonObject json)
     /// <summary>Происхождение item (lineage): из какого блока/порта пришёл.</summary>
     public IReadOnlyList<LineageEntry> Lineage { get; init; } = [];
 
-    /// <summary>Иммутабельная трансформация JSON (как в примере §5.2: item.WithJson(...)).</summary>
-    public Item WithJson(Func<JsonObject, JsonObject> mutate)
+    /// <summary>Иммутабельная трансформация JSON (как в примере §5.2: item.WithJson(...)).
+    /// Колбэк может вернуть объект (выражение-присваивание возвращает JsonNode? — тоже допустимо).</summary>
+    public Item WithJson(Func<JsonObject, JsonNode?> mutate)
     {
         var copy = Json.DeepClone() as JsonObject ?? [];
-        var mutated = mutate(copy);
+        var mutated = mutate(copy) as JsonObject ?? copy;
         return new Item(mutated) { BinaryRefs = BinaryRefs, Lineage = Lineage };
     }
 

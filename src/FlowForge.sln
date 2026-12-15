@@ -36,6 +36,17 @@ Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "FlowForge.ChatGateway", "se
 EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "FlowForge.Core.Tests", "..\tests\FlowForge.Core.Tests\FlowForge.Core.Tests.csproj", "{14bcb5b1-298e-58ec-badb-2df460c437bb}"
 EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "FlowForge.Expressions", "core\FlowForge.Expressions\FlowForge.Expressions.csproj", "{f18534d4-3de6-7b3b-7981-1f0eb015d746}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "FlowForge.Blocks.Std", "blocks\FlowForge.Blocks.Std\FlowForge.Blocks.Std.csproj", "{db4797fa-6ecf-ad5a-4ce5-cf67527320df}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "FlowForge.Examples.InnValidator", "..\examples\InnValidator\FlowForge.Examples.InnValidator.csproj", "{72fcc9f0-52bd-6729-af80-44121cbd0f0e}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "FlowForge.Expressions.Tests", "..\tests\FlowForge.Expressions.Tests\FlowForge.Expressions.Tests.csproj", "{cb956773-de78-e6eb-163c-49918de78543}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "FlowForge.Blocks.Std.Tests", "..\tests\FlowForge.Blocks.Std.Tests\FlowForge.Blocks.Std.Tests.csproj", "{bf8950c3-b21a-4076-e06a-3e7b9072b6df}"
+EndProject
+
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -110,6 +121,26 @@ Global
 		{14bcb5b1-298e-58ec-badb-2df460c437bb}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{14bcb5b1-298e-58ec-badb-2df460c437bb}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{14bcb5b1-298e-58ec-badb-2df460c437bb}.Release|Any CPU.Build.0 = Release|Any CPU
+		{f18534d4-3de6-7b3b-7981-1f0eb015d746}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{f18534d4-3de6-7b3b-7981-1f0eb015d746}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{f18534d4-3de6-7b3b-7981-1f0eb015d746}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{f18534d4-3de6-7b3b-7981-1f0eb015d746}.Release|Any CPU.Build.0 = Release|Any CPU
+		{db4797fa-6ecf-ad5a-4ce5-cf67527320df}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{db4797fa-6ecf-ad5a-4ce5-cf67527320df}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{db4797fa-6ecf-ad5a-4ce5-cf67527320df}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{db4797fa-6ecf-ad5a-4ce5-cf67527320df}.Release|Any CPU.Build.0 = Release|Any CPU
+		{72fcc9f0-52bd-6729-af80-44121cbd0f0e}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{72fcc9f0-52bd-6729-af80-44121cbd0f0e}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{72fcc9f0-52bd-6729-af80-44121cbd0f0e}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{72fcc9f0-52bd-6729-af80-44121cbd0f0e}.Release|Any CPU.Build.0 = Release|Any CPU
+		{cb956773-de78-e6eb-163c-49918de78543}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{cb956773-de78-e6eb-163c-49918de78543}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{cb956773-de78-e6eb-163c-49918de78543}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{cb956773-de78-e6eb-163c-49918de78543}.Release|Any CPU.Build.0 = Release|Any CPU
+		{bf8950c3-b21a-4076-e06a-3e7b9072b6df}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{bf8950c3-b21a-4076-e06a-3e7b9072b6df}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{bf8950c3-b21a-4076-e06a-3e7b9072b6df}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{bf8950c3-b21a-4076-e06a-3e7b9072b6df}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution
 		SolutionGuid = {e434842d-d8a6-562a-a701-0ca4bce3e7c6}
