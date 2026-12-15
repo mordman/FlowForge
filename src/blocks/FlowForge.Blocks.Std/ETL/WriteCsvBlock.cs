@@ -34,7 +34,7 @@ public sealed class WriteCsvBlock : IBlock
                 columns.Add(column?.ToString() ?? "");
         else
             foreach (var item in ctx.Input.Items)
-                foreach (var key in item.Json.Keys)
+                foreach (var (key, _) in item.Json)
                     if (!columns.Contains(key))
                         columns.Add(key);
 

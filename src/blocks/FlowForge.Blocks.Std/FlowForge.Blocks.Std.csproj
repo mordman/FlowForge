@@ -11,6 +11,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\sdk\FlowForge.Blocks.Abstractions\FlowForge.Blocks.Abstractions.csproj" />
+    <ProjectReference Include="..\..\sdk\FlowForge.Blocks.Sdk\FlowForge.Blocks.Sdk.csproj" />
     <ProjectReference Include="..\..\core\FlowForge.Expressions\FlowForge.Expressions.csproj" />
   </ItemGroup>
 
