@@ -233,7 +233,8 @@ public sealed class ExpressionEngine
                     .replace(/mm/g, __pad(d.getMinutes(), 2))
                     .replace(/ss/g, __pad(d.getSeconds(), 2));
             }
-            var $secrets = { ref: function (name) { return __secretRef(String(name)); } };""");
+            var $secrets = { ref: function (name) { return __secretRef(String(name)); } };
+            """);
         return sb.ToString();
     }
 
