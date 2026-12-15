@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- FlowForge Block SDK: контракты блоков (§5.1), item-модель (§1.2), конвейер middleware (§12), телеметрия (§11.4).
+       Самодостаточен (не зависит от src/Directory.Build.props). -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>FlowForge.Sdk</RootNamespace>
+    <Description>FlowForge Block SDK — контракты, item-модель, конвейер middleware, телеметрия</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.0" />
+    <PackageReference Include="Microsoft.Extensions.Http" Version="10.0.0" />
+  </ItemGroup>
+</Project>
