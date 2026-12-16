@@ -1,44 +1,43 @@
 # M1 — Ядро parity (issue #4, milestone M1)
 
-Скоуп этапа — Приложение А ТЗ (prompts/PROMPT_v3.1_FlowForge.md): **45 блоков L2**, выражения,
-Orchestrator durable, редактор MVP, триггеры, CredentialHub/BinaryStore basic, 3 эталонных сценария.
+Скоуп этапа — Приложение А ТЗ: **45 блоков L2**, выражения, Orchestrator durable,
+редактор MVP, триггеры, CredentialHub/BinaryStore basic, 3 эталонных сценария.
 
 ## План срезами (§20.2: этап = ветка = PR)
 
 | Срез | Состав | Статус |
 |---|---|---|
-| **M1.1** | Движок выражений (Jint 4.18.2, песочница §2, **81 тест-кейс**) + 23 самостоятельных блока (ETL-9, FLW-9, VAR-2, SCR-2, OPS-1) + runtime-реестр `BlockRegistry` + фикс `AddBlock<T>` + пример `CUSTOM.InnValidator` + гайд | ✅ PR #6 |
-| **M1.2** | **15 инфра-блоков**: FS-01/02/04/06/08 (root-jail через `IFileStorage`), ZIP-01/02, NET-01 (auth из CredentialHub), SND-01/02 (SMTP-порт / Bot API), RCV-08, DB-01/02/09/10 (параметризация, анти-инъекция, upsert по провайдеру) + `infra/FlowForge.Storage` (LocalFileStorage + FsBinaryStore: sha256-дедуп, refCount, TTL-GC) + `infra/FlowForge.Credentials` (write-only, AES-GCM at rest, cred:// JIT) + секрет-канарейки | ✅ PR #7 |
-| **M1.3** | Orchestrator durable: state machine Run, чекпойнты, resume/pause/cancel; контейнерные блоки FLW-05/07/08/09/10/11 (исполняются движком графа); TIM-01 CronTrigger + активация ≤ 5 с p95; миграции БД (18 таблиц); API M1 (14 эндпоинтов) + SignalR; сервисы BinaryStore/CredentialHub (PG, per-tenant); chaos resume | ⬜ |
-| **M1.4** | Редактор MVP (canvas, toolbox, формы, выражения, VisualGroups, live-run, история, pin/retry-from-node); 3 эталонных сценария — **гейт M1** (§18.16); `$params`/$('Узел') из движка; кэш PrepareScript | ⬜ |
+| **M1.1** | Движок выражений (Jint, песочница §2, 81 тест) + 23 блока (ETL-9, FLW-9, VAR-2, SCR-2, OPS-1) + runtime-реестр + `CUSTOM.InnValidator` + гайд | ✅ PR #6 |
+| **M1.2** | 15 инфра-блоков (FS-5, ZIP-2, NET-01, SND-2, RCV-08, DB-4) + Storage (root-jail, sha256-дедуп, TTL-GC) + Credentials (write-only, AES-GCM) + канарейки §16 | ✅ PR #7 |
+| **M1.3a** | **Движок графа** `FlowForge.GraphEngine`: DSL→DAG (топосорт, порты node:port, data/control-рёбра), планирование Batch, activation any/all (+missingBranchPolicy), itemMode perItem/allItems/executeOnce, onError → error-порт/onFailure, контейнеры движка (**FLW-05/07/08/09/10/11**) + **TIM-01** → **45/45 блоков L2**; durable Run (статусы, чекпойнты, события), cancel/pause/**resume**; $params и $('Узел') (.all()/.first()/.last()) | ✅ PR #8 |
+| **M1.3b** | Персистентность: EF Core миграции (18 таблиц §14), PG-реализации IRunStore/IWorkflowRepository/BinaryStore/CredentialHub (per-tenant), Testcontainers-smoke | ⬜ |
+| **M1.3c** | API M1 (14 эндпоинтов §14) + SignalR live-run; Scheduler (TIM-01 активация ≤ 5 с p95, misfire/overlap); сервис-хосты Orchestrator/Workers | ⬜ |
+| **M1.4** | Редактор MVP (canvas, VisualGroups, формы, pin/retry-from-node, история); 3 эталонных сценария — **гейт M1** (§18.16) | ⬜ |
 
-## Распределение 45 блоков M1 по срезам
+## Распределение 45 блоков L2 (все доставлены в M1.1–M1.3a)
 
 - **M1.1 (23)**: ETL 01,02,03,04,07,08,15,16,17 · FLW 01,03,04,12,17,18,20,21,22 · VAR 01,02 · SCR 02,06 · OPS 01
 - **M1.2 (15)**: FS 01,02,04,06,08 · ZIP 01,02 · SND 01,02 · RCV 08 · NET 01 · DB 01,02,09,10
-- **M1.3 (7)**: FLW 05,07,08,09,10,11 (контейнеры движка графа) · TIM 01
-- Итого 45; ещё 1 блок (§5.2) — пример `CUSTOM.InnValidator` (вне каталога, категория CUSTOM).
+- **M1.3a (7)**: FLW 05 (ForEach), 07 (Parallel), 08 (Join), 09 (SubWorkflow), 10 (TryCatchFinally), 11 (Retry) · TIM 01 (CronTrigger)
 
-## Контракты M1.1 (для M1.2/M1.3)
+## Контракты M1.3a (для M1.3b/M1.4)
 
-- Ветви `FLW.Merge` помечаются полем `__branch` (branchField настраивается) — его ставит движок графа.
-- `FLW.RespondToWebhook` кладёт дескриптор `__webhookResponse { statusCode, body }` на первый item —
-  доставку выполняет оркестратор (§3.2: один ответ; поздний → 409/410).
-- `OPS.Log` пишет `__log { level, message, at, runId, blockId }` — собирает конвейер/audit.
-- `FLW.SplitInBatches` хранит курсор в run-переменных `__splitInBatches:{blockId}:cursor/accum`.
-- `$params` и `$('Узел')` в выражениях заполняет движок графа (M1.3); в блоках M1.1 доступен `$vars`.
-
-## Контракты M1.2 (для M1.3/M1.4)
-
-- **FS/ZIP-блоки** работают через порт `IFileStorage` (root-jail, §4.1): пути относительные от корня;
-  требуется `AddFlowForgeStorage(StorageOptions)` (infra/FlowForge.Storage).
-- **BinaryStore**: ссылки вида `sha256:<hex>`; `PutAsync` — дедуп по sha256 с refCount; `DeleteAsync`
-  декрементирует refCount, блоб убирает TTL-GC (`CollectGarbageAsync`, §1.3); per-tenant изоляция и S3 — сервис в M1.3.
-- **CredentialHub** (write-only §7): значения шифруются AES-GCM at rest, наружу — только дескрипторы без полей;
-  JIT-резолв `cred://{id}` в момент исполнения блока. Поля контрактов кредов: smtp → `host/port/userName/password/from`,
-  telegram → `botToken`, db → `connectionString` (§4.14: строка подключения никогда не в DSL).
-- **DB-блоки**: только параметризованные команды (`@p`), `maxRows` — guard от выгрузки всей таблицы,
-  идентификаторы Upsert валидируются (анти-инъекция §4.14); строки подключения — только через CredentialHub.
-- **RCV-08 HttpWebhook** в M1.2 — passthrough/payload; роутинг, активация и `webhook_routes` — движок M1.3.
-- Секрет-канарейки (§16): значения кредов используются (SMTP-доставка, Authorization/Bearer, Bot API URL),
-  но не появляются в item-выдачах блоков и листингах CredentialHub.
+- **Рёбра**: `from: "node:port"`; `type: data|control`; `condition: onSuccess|onFailure|onCompletion|expression`
+  (M1.3a исполняет onSuccess/onFailure; onCompletion/expression — M1.3c). Data-порт `error` = локальная
+  обработка ошибки (`onError: continueErrorOutput`), control-ребро с `onFailure` = активация без items.
+- **activation**: `any` — первая партия запускает (партии конкатенируются в один вызов — упрощение M1.3a);
+  `all` (умолчание для FLW.Merge/Join) — по партии с каждой ветви, мёртвая ветвь → маркер skipped
+  (missingBranchPolicy `wait|skip|empty`).
+- **itemMode**: `perItem` — движок вызывает блок на каждый item (изоляция ошибок), `allItems` — один вызов;
+  `executeOnce` — первый item; `parallel: N` — ограниченный параллелизм perItem (ForEach).
+- **Контейнеры** исполняются движком до конвейера (EngineConstructs): SubWorkflow (вложенный Run, глубина ≤ 5),
+  TryCatchFinally (порты try/catch/finally; тела = BFS-регионы; тела должны быть дизъюнктны),
+  Retry (регион от main-порта повторяется times×interval/backoff).
+- **$('Узел')**: движок публикует `{ item: {json}, items: [{json}…] }` по id и title; `.all()/.first()/.last()`;
+  плоский доступ из M1.1 сохранён. `$params` — из defaults+override запуска.
+- **Durable**: чекпойнт узла при `checkpoint: true` (`run:{runId}/block:{nodeId}`, только refs §1.3);
+  resume повторяет только Running/Failed узлы, буферы партий — в RunState; идемпотентность узла —
+  `idempotencyKey` (выражение) через IdempotencyCache §12-6 (short-circuit по всем запускам).
+- **Известные упрощения M1.3a**: activation=any конкатенирует партии; onCompletion/expression-рёбра
+  и edge-condition expression не исполняются; тела контейнеров — дизъюнктные регионы; регионы Retry
+  заканчиваются на стоках/Join; шедулинг in-memory (InMemoryRunStore/Repository — PG в M1.3b).
