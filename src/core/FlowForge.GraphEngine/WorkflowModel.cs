@@ -1,0 +1,150 @@
+using System.Text.Json.Nodes;
+using FlowForge.Blocks;
+
+namespace FlowForge.GraphEngine;
+
+/// <summary>DSL-определение сценария (§1): парсится из workflow JSON без потерь.</summary>
+public sealed record WorkflowDefinition(
+    string SchemaVersion,
+    WorkflowMetadata Metadata,
+    IReadOnlyList<WorkflowParam> Params,
+    IReadOnlyList<WorkflowVar> Vars,
+    WorkflowSettings Settings,
+    IReadOnlyList<GraphNodeDef> Nodes,
+    IReadOnlyList<GraphEdgeDef> Edges,
+    IReadOnlyList<EventHandlerRule> EventHandlers)
+{
+    public string Id => Metadata.Id;
+    public string Version => Metadata.Version;
+
+    public JsonObject ToJson() => new()
+    {
+        ["schemaVersion"] = SchemaVersion,
+        ["metadata"] = new JsonObject
+        {
+            ["id"] = Metadata.Id,
+            ["name"] = Metadata.Name,
+            ["description"] = Metadata.Description,
+            ["version"] = Metadata.Version,
+        },
+        ["params"] = new JsonArray([.. Params.Select(p => new JsonObject
+        {
+            ["name"] = p.Name, ["type"] = p.Type, ["default"] = p.Default, ["required"] = p.Required,
+        })]),
+        ["nodes"] = new JsonArray([.. Nodes.Select(n => new JsonObject
+        {
+            ["id"] = n.Id, ["type"] = n.Type, ["version"] = n.Version, ["title"] = n.Title,
+            ["config"] = n.Config.DeepClone(),
+            ["itemMode"] = n.ItemMode, ["onError"] = n.OnError, ["activation"] = n.Activation,
+            ["missingBranchPolicy"] = n.MissingBranchPolicy, ["executeOnce"] = n.ExecuteOnce,
+            ["checkpoint"] = n.Checkpoint, ["idempotencyKey"] = n.IdempotencyKey,
+        })]),
+        ["edges"] = new JsonArray([.. Edges.Select(e => new JsonObject
+        {
+            ["from"] = e.From, ["to"] = e.To, ["type"] = e.Type, ["condition"] = e.Condition,
+        })]),
+    };
+
+    public static WorkflowDefinition Parse(JsonObject json)
+    {
+        var metadata = json["metadata"]?.AsObject() ?? throw new InvalidOperationException("DSL: нет metadata");
+        var graph = json["graph"]?.AsObject() ?? throw new InvalidOperationException("DSL: нет graph");
+        var nodesJson = graph["nodes"]?.AsArray() ?? throw new InvalidOperationException("DSL: нет graph.nodes");
+        var edgesJson = graph["edges"]?.AsArray() ?? throw new InvalidOperationException("DSL: нет graph.edges");
+
+        var nodes = new List<GraphNodeDef>();
+        foreach (var n in nodesJson)
+        {
+            var obj = (n ?? throw new InvalidOperationException("DSL: null-узел")).AsObject();
+            nodes.Add(new GraphNodeDef(
+                Id: obj.Get<string>("id") ?? throw new InvalidOperationException("DSL: узел без id"),
+                Type: obj.Get<string>("type") ?? throw new InvalidOperationException("DSL: узел без type"),
+                obj.Get<string>("version") ?? "1.0.0",
+                obj.Get<string>("title") ?? "",
+                obj["config"]?.DeepClone().AsObject() ?? [],
+                obj.Get<string>("itemMode"),
+                obj.Get<string>("onError"),
+                obj.Get<string>("activation"),
+                obj.Get<string>("missingBranchPolicy"),
+                obj.Get<bool?>("executeOnce") ?? false,
+                obj.Get<bool?>("checkpoint") ?? false,
+                obj.Get<string>("idempotencyKey"),
+                ParsePolicies(obj["policies"]?.AsObject())));
+        }
+
+        var edges = new List<GraphEdgeDef>();
+        foreach (var e in edgesJson)
+        {
+            var obj = (e ?? throw new InvalidOperationException("DSL: null-ребро")).AsObject();
+            edges.Add(new GraphEdgeDef(
+                From: obj.Get<string>("from") ?? throw new InvalidOperationException("DSL: ребро без from"),
+                To: obj.Get<string>("to") ?? throw new InvalidOperationException("DSL: ребро без to"),
+                Type: obj.Get<string>("type") ?? "data",
+                Condition: obj.Get<string>("condition") ?? "onSuccess",
+                Expr: obj.Get<string>("expr")));
+        }
+
+        return new WorkflowDefinition(
+            json.Get<string>("schemaVersion") ?? "1.0",
+            new WorkflowMetadata(
+                metadata.Get<string>("id") ?? throw new InvalidOperationException("DSL: metadata.id"),
+                metadata.Get<string>("name") ?? "",
+                metadata.Get<string>("description") ?? "",
+                metadata.Get<string>("version") ?? "1.0.0"),
+            [.. (json["params"]?.AsArray() ?? []).Select(p => p!.AsObject()).Select(p => new WorkflowParam(
+                p.Get<string>("name") ?? throw new InvalidOperationException("DSL: param без name"),
+                p.Get<string>("type") ?? "string",
+                p.Get<string>("title") ?? "",
+                p["default"],
+                p.Get<bool?>("required") ?? false))],
+            [.. (json["vars"]?.AsArray() ?? []).Select(v => v!.AsObject()).Select(v => new WorkflowVar(
+                v.Get<string>("name") ?? throw new InvalidOperationException("DSL: var без name"),
+                v.Get<string>("scope") ?? "run",
+                v["value"]))],
+            ParseSettings(json["settings"]?.AsObject()),
+            nodes,
+            edges,
+            [.. (json["eventHandlers"]?.AsArray() ?? []).Select(h => h!.AsObject()).Select(h => new EventHandlerRule(
+                h.Get<string>("event") ?? "",
+                h.Get<string>("action") ?? "",
+                h.Get<string>("workflowId") ?? "",
+                h["payload"]?.DeepClone().AsObject()))]);
+    }
+
+    private static BlockPolicies? ParsePolicies(JsonObject? policies) => policies is null ? null : new BlockPolicies(
+        TimeoutMs: policies.Get<int?>("timeoutMs"),
+        RetryOnFail: policies["retryOnFail"]?.AsObject() is { } retry ? new RetryPolicy(
+            retry.Get<int?>("times") ?? 3,
+            retry.Get<int?>("intervalMs") ?? 1000,
+            retry.Get<string>("backoff") ?? "exponential",
+            retry.Get<int?>("jitterMs") ?? 0) : null,
+        CircuitBreaker: policies["circuitBreaker"]?.AsObject() is { } cb ? new CircuitBreakerPolicy(
+            cb.Get<int?>("failureThreshold") ?? 5,
+            cb.Get<int?>("samplingWindowMs") ?? 30_000,
+            cb.Get<int?>("breakMs") ?? 30_000) : null,
+        Throttle: policies["throttle"]?.AsObject() is { } th ? new ThrottlePolicy(
+            th.Get<int?>("maxParallel") ?? 1) : null,
+        Bulkhead: policies["bulkhead"]?.AsObject() is { } bh ? new BulkheadPolicy(
+            bh.Get<int?>("maxParallel") ?? 1,
+            bh.Get<int?>("queueSize") ?? 0) : null);
+
+    private static WorkflowSettings ParseSettings(JsonObject? settings) => new(
+        ExecutionTimeoutMs: settings?.Get<int?>("executionTimeoutMs") ?? 3_600_000,
+        MaxConcurrency: settings?.Get<int?>("maxConcurrency") ?? 4,
+        Timezone: settings?.Get<string>("timezone") ?? "Europe/Moscow",
+        ErrorWorkflowId: settings?.Get<string>("errorWorkflowId"));
+}
+
+public sealed record WorkflowMetadata(string Id, string Name, string Description, string Version);
+
+public sealed record WorkflowParam(string Name, string Type, string Title, JsonNode? Default, bool Required);
+
+public sealed record WorkflowVar(string Name, string Scope, JsonNode? Value);
+
+public sealed record WorkflowSettings(
+    int ExecutionTimeoutMs,
+    int MaxConcurrency,
+    string Timezone,
+    string? ErrorWorkflowId);
+
+public sealed record EventHandlerRule(string Event, string Action, string WorkflowId, JsonObject? Payload);
