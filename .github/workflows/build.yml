@@ -28,7 +28,7 @@ jobs:
       - run: dotnet build src/FlowForge.sln -c Release
       - run: >-
           dotnet test src/FlowForge.sln -c Release --no-build
-          --blame-hang-timeout 3m --blame-hang-dump-type full
+          --blame-hang-timeout 3m --blame-hang-dump-type mini
           --blame-crash --blame-crash-dump-type mini
       - name: TestResults в артефакт (дампы/последовательности blame)
         if: always()
