@@ -28,11 +28,11 @@ public sealed class SchemaIntrospectBlock : IBlock
         var (provider, credentialRef) = DbBlockSupport.ResolveConnection(ctx, TypeId);
         var table = ctx.Config.Get<string>("table");
         var dialect = DbDialectExtensions.DialectOf(provider);
-        await using var connection = await DbBlockSupport.OpenConnectionAsync(ctx, TypeId, provider, credentialRef, ct);
+        await using var lease = await DbBlockSupport.OpenConnectionAsync(ctx, TypeId, provider, credentialRef, ct);
 
         var tables = dialect == DbDialect.Sqlite
-            ? await SqliteTablesAsync(connection, table, ct)
-            : await AnsiTablesAsync(connection, table, ct);
+            ? await SqliteTablesAsync(lease, table, ct)
+            : await AnsiTablesAsync(lease, table, ct);
         return new BlockResult(new Dictionary<string, List<Item>>
         {
             ["main"] = [.. tables.Select(t => new Item(t))],
@@ -40,10 +40,10 @@ public sealed class SchemaIntrospectBlock : IBlock
     }
 
     private static async Task<List<JsonObject>> SqliteTablesAsync(
-        DbConnection connection, string? table, CancellationToken ct)
+        DbBlockSupport.DbLease lease, string? table, CancellationToken ct)
     {
         var result = new List<JsonObject>();
-        await using (var names = connection.CreateCommand())
+        await using (var names = lease.CreateCommand())
         {
             names.CommandText = string.IsNullOrEmpty(table)
                 ? "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name"
@@ -61,17 +61,17 @@ public sealed class SchemaIntrospectBlock : IBlock
             while (await reader.ReadAsync(ct))
                 namesList.Add(reader.GetString(0));
             foreach (var name in namesList)
-                result.Add(await SqliteDescribeAsync(connection, name, ct));
+                result.Add(await SqliteDescribeAsync(lease, name, ct));
         }
 
         return result;
     }
 
-    private static async Task<JsonObject> SqliteDescribeAsync(DbConnection connection, string name, CancellationToken ct)
+    private static async Task<JsonObject> SqliteDescribeAsync(DbBlockSupport.DbLease lease, string name, CancellationToken ct)
     {
         var obj = new JsonObject { ["table"] = name, ["dialect"] = "sqlite" };
         var columns = new JsonArray();
-        await using (var pragma = connection.CreateCommand())
+        await using (var pragma = lease.CreateCommand())
         {
             pragma.CommandText = $"PRAGMA table_info(\"{name.Replace("\"", "\"\"")}\")";
             await using var reader = await pragma.ExecuteReaderAsync(ct);
@@ -88,7 +88,7 @@ public sealed class SchemaIntrospectBlock : IBlock
         }
 
         var indexes = new JsonArray();
-        await using (var pragma = connection.CreateCommand())
+        await using (var pragma = lease.CreateCommand())
         {
             pragma.CommandText = $"PRAGMA index_list(\"{name.Replace("\"", "\"\"")}\")";
             await using var reader = await pragma.ExecuteReaderAsync(ct);
@@ -102,10 +102,10 @@ public sealed class SchemaIntrospectBlock : IBlock
     }
 
     private static async Task<List<JsonObject>> AnsiTablesAsync(
-        DbConnection connection, string? table, CancellationToken ct)
+        DbBlockSupport.DbLease lease, string? table, CancellationToken ct)
     {
         var result = new List<JsonObject>();
-        await using var command = connection.CreateCommand();
+        await using var command = lease.CreateCommand();
         command.CommandText = string.IsNullOrEmpty(table)
             ? "SELECT table_name FROM information_schema.tables WHERE table_schema NOT IN ('pg_catalog','information_schema') ORDER BY table_name"
             : "SELECT table_name FROM information_schema.tables WHERE table_name = @table";
@@ -159,8 +159,8 @@ public sealed class ExplainPlanBlock : IBlock
             ?? throw new InvalidOperationException("DB.ExplainPlan: config.query обязателен");
         var dialect = DbDialectExtensions.DialectOf(provider);
 
-        await using var connection = await DbBlockSupport.OpenConnectionAsync(ctx, TypeId, provider, credentialRef, ct);
-        await using var command = connection.CreateCommand();
+        await using var lease = await DbBlockSupport.OpenConnectionAsync(ctx, TypeId, provider, credentialRef, ct);
+        await using var command = lease.CreateCommand();
         command.CommandTimeout = DbBlockSupport.TimeoutSeconds(ctx);
         command.CommandText = dialect switch
         {
@@ -211,8 +211,8 @@ public sealed class IndexMaintenanceBlock : IBlock
         var index = ctx.Config.Get<string>("index");
         var dialect = DbDialectExtensions.DialectOf(provider);
 
-        await using var connection = await DbBlockSupport.OpenConnectionAsync(ctx, TypeId, provider, credentialRef, ct);
-        await using var command = connection.CreateCommand();
+        await using var lease = await DbBlockSupport.OpenConnectionAsync(ctx, TypeId, provider, credentialRef, ct);
+        await using var command = lease.CreateCommand();
         command.CommandTimeout = DbBlockSupport.TimeoutSeconds(ctx);
         command.CommandText = (operation, dialect, index) switch
         {
@@ -272,8 +272,8 @@ public sealed class CdcReadBlock : IBlock
                 (await InterpolateAsync(ctx, cursorExpression)))
             : null;
 
-        await using var connection = await DbBlockSupport.OpenConnectionAsync(ctx, TypeId, provider, credentialRef, ct);
-        await using var command = connection.CreateCommand();
+        await using var lease = await DbBlockSupport.OpenConnectionAsync(ctx, TypeId, provider, credentialRef, ct);
+        await using var command = lease.CreateCommand();
         command.CommandTimeout = DbBlockSupport.TimeoutSeconds(ctx);
         command.CommandText = $"SELECT *, {dialect.QuoteIdentifier(cursorField)} AS __ff_cursor "
             + $"FROM {dialect.QuoteIdentifier(table)} "

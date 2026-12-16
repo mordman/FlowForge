@@ -38,7 +38,7 @@ public sealed class AdvisoryLockBlock : IBlock
             ? longKey
             : Convert.ToInt64(keyNode.ToString());
 
-        await using var connection = await DbBlockSupport.OpenConnectionAsync(ctx, TypeId, provider, credentialRef, ct);
+        await using var lease = await DbBlockSupport.OpenConnectionAsync(ctx, TypeId, provider, credentialRef, ct);
         var dialect = DbDialectExtensions.DialectOf(provider);
         var started = DateTimeOffset.UtcNow;
         DbTransaction? emulation = null;
@@ -46,17 +46,21 @@ public sealed class AdvisoryLockBlock : IBlock
         {
             if (dialect == DbDialect.Sqlite)
             {
-                // эмуляция: эксклюзивная транзакция держит лок на файле БД
-                emulation = await connection.BeginTransactionAsync(
-                    System.Data.IsolationLevel.Serializable, ct);
-                await using var probe = connection.CreateCommand();
-                probe.Transaction = emulation;
-                probe.CommandText = "SELECT 1";
-                await probe.ExecuteNonQueryAsync(ct);
+                if (lease.Transaction is null)
+                {
+                    // эмуляция: эксклюзивная транзакция держит лок на файле БД
+                    // (внутри региона DB.DbTransaction лок уже держит ambient-транзакция)
+                    emulation = await lease.Connection.BeginTransactionAsync(
+                        System.Data.IsolationLevel.Serializable, ct);
+                    await using var probe = lease.CreateCommand();
+                    probe.Transaction = emulation;
+                    probe.CommandText = "SELECT 1";
+                    await probe.ExecuteNonQueryAsync(ct);
+                }
             }
             else
             {
-                await using (var acquire = connection.CreateCommand())
+                await using (var acquire = lease.CreateCommand())
                 {
                     acquire.CommandTimeout = DbBlockSupport.TimeoutSeconds(ctx);
                     acquire.CommandText = "SELECT pg_advisory_lock(@key)";
@@ -68,7 +72,7 @@ public sealed class AdvisoryLockBlock : IBlock
                 }
 
                 await Task.Delay(holdMs, ct);
-                await using var release = connection.CreateCommand();
+                await using var release = lease.CreateCommand();
                 release.CommandTimeout = DbBlockSupport.TimeoutSeconds(ctx);
                 release.CommandText = "SELECT pg_advisory_unlock(@key)";
                 var releaseParameter = release.CreateParameter();
@@ -130,7 +134,7 @@ public sealed class DeadlockRetryBlock : IBlock
         var maxAttempts = Math.Max(1, ctx.Config.Get<int?>("maxAttempts") ?? 3);
         var backoffMs = Math.Max(0, ctx.Config.Get<int?>("backoffMs") ?? 200);
 
-        await using var connection = await DbBlockSupport.OpenConnectionAsync(ctx, TypeId, provider, credentialRef, ct);
+        await using var lease = await DbBlockSupport.OpenConnectionAsync(ctx, TypeId, provider, credentialRef, ct);
         var attempt = 0;
         long affected = 0;
         while (true)
@@ -139,7 +143,7 @@ public sealed class DeadlockRetryBlock : IBlock
             attempt++;
             try
             {
-                await using var command = connection.CreateCommand();
+                await using var command = lease.CreateCommand();
                 command.CommandTimeout = DbBlockSupport.TimeoutSeconds(ctx);
                 command.CommandText = sql;
                 DbBlockSupport.ApplyParameters(ctx, command, ctx.Config["parameters"] as JsonObject);
@@ -190,11 +194,11 @@ public sealed class SequenceNextBlock : IBlock
         var count = Math.Max(1, ctx.Config.Get<int?>("count") ?? 1);
         var dialect = DbDialectExtensions.DialectOf(provider);
 
-        await using var connection = await DbBlockSupport.OpenConnectionAsync(ctx, TypeId, provider, credentialRef, ct);
+        await using var lease = await DbBlockSupport.OpenConnectionAsync(ctx, TypeId, provider, credentialRef, ct);
 
         if (dialect == DbDialect.Sqlite)
         {
-            await using (var seed = connection.CreateCommand())
+            await using (var seed = lease.CreateCommand())
             {
                 seed.CommandText = $"CREATE TABLE IF NOT EXISTS {dialect.QuoteIdentifier(EmulationTable)} "
                     + "(name TEXT PRIMARY KEY, value INTEGER NOT NULL)";
@@ -204,7 +208,7 @@ public sealed class SequenceNextBlock : IBlock
             var values = new List<Item>();
             for (var i = 0; i < count; i++)
             {
-                await using var next = connection.CreateCommand();
+                await using var next = lease.CreateCommand();
                 next.CommandTimeout = DbBlockSupport.TimeoutSeconds(ctx);
                 next.CommandText = $"INSERT INTO {dialect.QuoteIdentifier(EmulationTable)} (name, value) "
                     + "VALUES (@name, 1) ON CONFLICT(name) DO UPDATE SET value = value + 1 "
@@ -220,7 +224,7 @@ public sealed class SequenceNextBlock : IBlock
             return new BlockResult(new Dictionary<string, List<Item>> { ["main"] = values });
         }
 
-        await using var pgCommand = connection.CreateCommand();
+        await using var pgCommand = lease.CreateCommand();
         pgCommand.CommandText = "SELECT nextval(@name)";
         var parameter = pgCommand.CreateParameter();
         parameter.ParameterName = "@name";

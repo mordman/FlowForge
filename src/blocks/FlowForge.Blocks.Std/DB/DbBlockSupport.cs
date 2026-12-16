@@ -17,16 +17,62 @@ internal static class DbBlockSupport
         return (provider, credentialRef);
     }
 
-    public static async Task<DbConnection> OpenConnectionAsync(
+    /// <summary>Лизинг соединения (§4.1): если внутри региона DB.DbTransaction есть
+    /// ambient-транзакция с тем же provider+credential — используем её соединение
+    /// и транзакцию (без dispose: владелец — регион). Иначе своё соединение (owned).</summary>
+    public readonly record struct DbLease(DbConnection Connection, DbTransaction? Transaction, bool Owned) : IAsyncDisposable
+    {
+        /// <summary>Команда с подключением к ambient-транзакции (ADO enlist).</summary>
+        public DbCommand CreateCommand()
+        {
+            var command = Connection.CreateCommand();
+            command.Transaction = Transaction;
+            return command;
+        }
+
+        /// <summary>Транзакция лизинга: ambient → no-op commit/rollback (владеет регион);
+        /// owned → настоящая BEGIN/COMMIT (§4.1).</summary>
+        public readonly record struct LeaseTransaction(
+            DbTransaction Transaction, bool OwnedByLease) : IAsyncDisposable
+        {
+            public Task CommitAsync(CancellationToken ct = default)
+                => OwnedByLease ? Transaction.CommitAsync(ct) : Task.CompletedTask;
+
+            public Task RollbackAsync(CancellationToken ct = default)
+                => OwnedByLease ? Transaction.RollbackAsync(ct) : Task.CompletedTask;
+
+            public ValueTask DisposeAsync()
+                => OwnedByLease ? Transaction.DisposeAsync() : ValueTask.CompletedTask;
+        }
+
+        /// <summary>Начать транзакцию: внутри региона DB.DbTransaction возвращает
+        /// ambient (no-op commit), иначе — новую на owned-соединении.</summary>
+        public async ValueTask<LeaseTransaction> BeginTransactionAsync(CancellationToken ct)
+            => Transaction is { } ambient
+                ? new LeaseTransaction(ambient, OwnedByLease: false)
+                : new LeaseTransaction(await Connection.BeginTransactionAsync(ct), OwnedByLease: true);
+
+        public async ValueTask DisposeAsync()
+        {
+            if (Owned)
+                await Connection.DisposeAsync();
+        }
+    }
+
+    public static async Task<DbLease> OpenConnectionAsync(
         BlockContext ctx, string blockName, string provider, string credentialRef, CancellationToken ct)
     {
+        if (AmbientDbTransactions.TryGet(provider, credentialRef, out var connection, out var transaction))
+            return new DbLease(connection, transaction, Owned: false);   // регион владеет
+
         var credential = await ctx.Credentials.ResolveAsync(credentialRef, ct);
         var connectionString = credential["connectionString"]
             ?? throw new InvalidOperationException($"{blockName}: в креде нет поля connectionString");
-        var connection = ctx.Db.Create(provider, connectionString);
-        await connection.OpenAsync(ct);
-        return connection;
+        var owned = ctx.Db.Create(provider, connectionString);
+        await owned.OpenAsync(ct);
+        return new DbLease(owned, null, Owned: true);
     }
+
 
     /// <summary>Параметры запроса: строковые значения — выражения/интерполяция (§1.4),
     /// в SQL попадают только через ADO.NET-параметры (анти-инъекция §4.14).</summary>

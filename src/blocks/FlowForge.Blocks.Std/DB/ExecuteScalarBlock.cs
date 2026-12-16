@@ -30,8 +30,8 @@ public sealed class ExecuteScalarBlock : IBlock
         var sql = ctx.Config.Get<string>("sql")
             ?? throw new InvalidOperationException("DB.ExecuteScalar: config.sql обязателен");
 
-        await using var connection = await DbBlockSupport.OpenConnectionAsync(ctx, TypeId, provider, credentialRef, ct);
-        await using var command = connection.CreateCommand();
+        await using var lease = await DbBlockSupport.OpenConnectionAsync(ctx, TypeId, provider, credentialRef, ct);
+        await using var command = lease.CreateCommand();
         command.CommandText = sql;
         command.CommandTimeout = DbBlockSupport.TimeoutSeconds(ctx);
         DbBlockSupport.ApplyParameters(ctx, command, ctx.Config["parameters"] as JsonObject);

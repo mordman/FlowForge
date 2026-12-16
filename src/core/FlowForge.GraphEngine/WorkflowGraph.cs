@@ -170,6 +170,6 @@ public static class EngineConstructs
 {
     public static readonly IReadOnlySet<string> All = new HashSet<string>(StringComparer.Ordinal)
     {
-        "FLW.SubWorkflow", "FLW.TryCatchFinally", "FLW.Retry",
+        "FLW.SubWorkflow", "FLW.TryCatchFinally", "FLW.Retry", "DB.DbTransaction",
     };
 }

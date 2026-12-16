@@ -54,8 +54,8 @@ public sealed class UpsertBlock : IBlock
 
         var sql = BuildUpsertSql(provider, table, keyColumns, columns);
 
-        await using var connection = await DbBlockSupport.OpenConnectionAsync(ctx, TypeId, provider, credentialRef, ct);
-        await using var command = connection.CreateCommand();
+        await using var lease = await DbBlockSupport.OpenConnectionAsync(ctx, TypeId, provider, credentialRef, ct);
+        await using var command = lease.CreateCommand();
         command.CommandText = sql;
         command.CommandTimeout = DbBlockSupport.TimeoutSeconds(ctx);
         DbBlockSupport.ApplyParameters(ctx, command, parameters);

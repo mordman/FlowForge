@@ -615,6 +615,7 @@ public sealed class RunExecutor(
             "FLW.SubWorkflow" => await ExecuteSubWorkflowAsync(rc, def, ct),
             "FLW.TryCatchFinally" => await ExecuteTryCatchFinallyAsync(rc, def, ct),
             "FLW.Retry" => await ExecuteRetryAsync(rc, def, ct),
+            "DB.DbTransaction" => await ExecuteDbTransactionAsync(rc, def, ct),
             _ => throw new InvalidOperationException($"неизвестный контейнер {def.Type}"),
         };
 
@@ -738,6 +739,67 @@ public sealed class RunExecutor(
             "linear" => intervalMs * attempt,
             _ => intervalMs * (1 << Math.Min(attempt - 1, 8)),
         };
+
+
+    /// <summary>DB.DbTransaction (§4.1): открыть соединение+транзакцию, исполнить регион-тело
+    /// с ambient-транзакцией (SQL-блоки наследуют), commit при успехе / rollback при падении.</summary>
+    private async Task<Dictionary<string, List<JsonObject>>> ExecuteDbTransactionAsync(
+        RunContext rc, GraphNodeDef def, CancellationToken ct)
+    {
+        var provider = def.Config.Get<string>("provider")
+            ?? throw new InvalidOperationException("DB.DbTransaction: config.provider обязателен");
+        var credentialRef = def.Config.Get<string>("credential")
+            ?? throw new InvalidOperationException("DB.DbTransaction: config.credential обязателен");
+        var credential = await services.GetRequiredService<ICredentialResolver>()
+            .ResolveAsync(credentialRef, ct);
+        var connectionString = credential["connectionString"]
+            ?? throw new InvalidOperationException("DB.DbTransaction: в креде нет connectionString");
+
+        var connection = services.GetRequiredService<IDbProviderFactory>()
+            .Create(provider, connectionString);
+        await connection.OpenAsync(ct);
+        var isolation = IsolationLevelOf(def.Config.Get<string>("isolationLevel"));
+        var transaction = await connection.BeginTransactionAsync(isolation, ct);
+        var region = rc.Graph.RegionFrom(
+            def.Id, WorkflowGraph.MainPort, new HashSet<string>(StringComparer.Ordinal) { def.Id });
+
+        var input = TakeInputItems(rc, def);
+        RegionResult result;
+        using (AmbientDbTransactions.Begin(provider, credentialRef, connection, transaction))
+        {
+            try
+            {
+                foreach (var nodeId in region)
+                    rc.State.SetNode(nodeId, NodeRunState.PendingState(nodeId));
+                result = await ExecuteRegionAsync(rc, def.Id, region, input, "tx", ct);
+            }
+            catch
+            {
+                await transaction.RollbackAsync(ct);
+                throw;
+            }
+        }
+
+        if (result.Failed is not null)
+        {
+            await transaction.RollbackAsync(ct);
+            throw new InvalidOperationException(
+                $"DB.DbTransaction: регион упал ({result.Failed.Message}), транзакция откачена");
+        }
+
+        await transaction.CommitAsync(ct);
+        await connection.DisposeAsync();
+        return new Dictionary<string, List<JsonObject>> { [WorkflowGraph.MainPort] = result.Outputs };
+    }
+
+    private static System.Data.IsolationLevel IsolationLevelOf(string? level) => level switch
+    {
+        "readUncommitted" => System.Data.IsolationLevel.ReadUncommitted,
+        "repeatableRead" => System.Data.IsolationLevel.RepeatableRead,
+        "serializable" => System.Data.IsolationLevel.Serializable,
+        "snapshot" => System.Data.IsolationLevel.Snapshot,
+        _ => System.Data.IsolationLevel.ReadCommitted,
+    };
 
     /// <summary>Исполнение региона (тела контейнера): то же планирование на подмножестве узлов.</summary>
     private async Task<RegionResult> ExecuteRegionAsync(

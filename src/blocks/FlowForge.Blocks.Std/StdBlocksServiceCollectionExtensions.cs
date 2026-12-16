@@ -127,6 +127,7 @@ public static class StdBlocksServiceCollectionExtensions
         services.AddBlock<WhatsAppReceiveBlock>();
         services.AddBlock<SmsReceiveBlock>();
         services.AddBlock<TeamsReceiveBlock>();
+        services.AddBlock<DbTransactionBlock>();
         services.TryAddSingleton<IMailInbox, MailKitImapInbox>();
         var brokers = new Dictionary<string, IMqBroker>(StringComparer.OrdinalIgnoreCase)
         {
