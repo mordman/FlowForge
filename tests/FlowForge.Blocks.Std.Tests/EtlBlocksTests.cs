@@ -7,8 +7,8 @@ namespace FlowForge.Blocks.Std.Tests;
 /// <summary>ETL-блоки (§4.3): CSV, JSON, маппинг, фильтрация, SplitOut, Limit.</summary>
 public sealed class EtlBlocksTests
 {
-    private static readonly ReadCsvBlock ReadCsv = new();
-    private static readonly WriteCsvBlock WriteCsv = new();
+    private static readonly ReadCsvBlock ReadCsv = new(new StubFiles());
+    private static readonly WriteCsvBlock WriteCsv = new(new StubFiles());
     private static readonly ParseJsonBlock ParseJson = new();
     private static readonly BuildJsonBlock BuildJson = new();
     private static readonly MapFieldsBlock MapFields = new();
@@ -290,4 +290,17 @@ public sealed class EtlBlocksTests
         Assert.Equal(2, TestBlocks.Output(first).Count);
         Assert.Equal(3, (int)TestBlocks.Output(last)[0].Json["i"]!);
     }
+    /// <summary>In-memory IFileStorage для path-режима ReadCsv/WriteCsv (M1.4).</summary>
+    private sealed class StubFiles : IFileStorage
+    {
+        public string Root => "/";
+        public Task<Stream> ReadAsync(string path, CancellationToken ct) => throw new FileNotFoundException(path);
+        public Task WriteAsync(string path, Stream content, CancellationToken ct) => Task.CompletedTask;
+        public Task CopyAsync(string f, string t, CancellationToken ct) => Task.CompletedTask;
+        public Task DeleteAsync(string path, CancellationToken ct) => Task.CompletedTask;
+        public Task<bool> ExistsAsync(string path, CancellationToken ct) => Task.FromResult(false);
+        public Task<IReadOnlyList<FileEntry>> ListAsync(string folder, string? mask, bool recursive, CancellationToken ct)
+            => Task.FromResult<IReadOnlyList<FileEntry>>([]);
+    }
+
 }
