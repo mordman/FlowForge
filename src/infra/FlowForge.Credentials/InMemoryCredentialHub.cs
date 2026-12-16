@@ -90,7 +90,7 @@ public sealed class InMemoryCredentialHub(string tenantId = "default", Credentia
 }
 
 /// <summary>AES-GCM шифрование at rest: nonce(12) || tag(16) || cipher.</summary>
-internal static class AesGcmCipher
+public static class AesGcmCipher
 {
     public static byte[] Encrypt(byte[] key, string plaintext)
     {

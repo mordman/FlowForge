@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>14</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>FlowForge.Persistence</RootNamespace>
+    <Description>FlowForge.Persistence (§9, §14): EF Core 10 — 18 таблиц (PG/SQLite), durable Run, идемпотентность, эффекты, креды (AES-GCM), binary-рефы, аудит; per-tenant изоляция на уровне запросов.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\sdk\FlowForge.Blocks.Abstractions\FlowForge.Blocks.Abstractions.csproj" />
+    <ProjectReference Include="..\..\core\FlowForge.GraphEngine\FlowForge.GraphEngine.csproj" />
+    <ProjectReference Include="..\..\infra\FlowForge.Credentials\FlowForge.Credentials.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore" Version="10.0.1" />
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.0" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.1" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.1" />
+  </ItemGroup>
+
+</Project>
