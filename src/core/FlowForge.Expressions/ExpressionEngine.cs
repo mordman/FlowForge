@@ -225,7 +225,14 @@ public sealed class ExpressionEngine
                 if (!Object.prototype.hasOwnProperty.call($nodes, name)) {
                     throw new Error("EXPR_ERROR: неизвестный узел '" + name + "'");
                 }
-                return $nodes[name];
+                var o = $nodes[name];
+                if (o !== null && typeof o === "object" && !o.__ffNode) {
+                    o.all = function () { return o.items || [o.item || o]; };
+                    o.first = function () { return (o.items && o.items.length > 0) ? o.items[0] : (o.item || o); };
+                    o.last = function () { return (o.items && o.items.length > 0) ? o.items[o.items.length - 1] : (o.item || o); };
+                    o.__ffNode = true;
+                }
+                return o;
             }
             function __ffTruthy(v) { return !!v; }
             function base64(s) { return __base64(String(s)); }
