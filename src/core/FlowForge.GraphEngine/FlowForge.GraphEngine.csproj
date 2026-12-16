@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>14</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>FlowForge.GraphEngine</RootNamespace>
+    <Description>FlowForge.GraphEngine (§5.1, §8, §9): движок графа — DSL→DAG, планирование Batch, контейнеры, durable Run, чекпойнты, resume/cancel/pause.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\sdk\FlowForge.Blocks.Abstractions\FlowForge.Blocks.Abstractions.csproj" />
+    <ProjectReference Include="..\..\sdk\FlowForge.Blocks.Sdk\FlowForge.Blocks.Sdk.csproj" />
+    <ProjectReference Include="..\..\core\FlowForge.Expressions\FlowForge.Expressions.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.0" />
+  </ItemGroup>
+
+</Project>

@@ -56,6 +56,11 @@ EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "FlowForge.Credentials.Tests", "..\tests\FlowForge.Credentials.Tests\FlowForge.Credentials.Tests.csproj", "{dc9ed210-aa67-4d22-9ffe-2e786b75b089}"
 EndProject
 
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "FlowForge.GraphEngine", "core\FlowForge.GraphEngine\FlowForge.GraphEngine.csproj", "{15c06de1-bfb4-a6b0-c2d3-98c00675f79d}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "FlowForge.GraphEngine.Tests", "..\tests\FlowForge.GraphEngine.Tests\FlowForge.GraphEngine.Tests.csproj", "{6dbccb73-d746-141d-4ab9-59b5ef278e7b}"
+EndProject
+
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -166,6 +171,14 @@ Global
 		{dc9ed210-aa67-4d22-9ffe-2e786b75b089}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{dc9ed210-aa67-4d22-9ffe-2e786b75b089}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{dc9ed210-aa67-4d22-9ffe-2e786b75b089}.Release|Any CPU.Build.0 = Release|Any CPU
+		{15c06de1-bfb4-a6b0-c2d3-98c00675f79d}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{15c06de1-bfb4-a6b0-c2d3-98c00675f79d}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{15c06de1-bfb4-a6b0-c2d3-98c00675f79d}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{15c06de1-bfb4-a6b0-c2d3-98c00675f79d}.Release|Any CPU.Build.0 = Release|Any CPU
+		{6dbccb73-d746-141d-4ab9-59b5ef278e7b}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{6dbccb73-d746-141d-4ab9-59b5ef278e7b}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{6dbccb73-d746-141d-4ab9-59b5ef278e7b}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{6dbccb73-d746-141d-4ab9-59b5ef278e7b}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution
 		SolutionGuid = {e434842d-d8a6-562a-a701-0ca4bce3e7c6}

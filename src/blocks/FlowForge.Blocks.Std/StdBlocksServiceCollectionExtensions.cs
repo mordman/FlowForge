@@ -64,6 +64,15 @@ public static class StdBlocksServiceCollectionExtensions
         services.AddBlock<ExecuteScalarBlock>();
         services.AddBlock<UpsertBlock>();
 
+        // FLW (9) + TIM (1) — контейнеры движка + триггер расписания
+        services.AddBlock<ForEachBlock>();
+        services.AddBlock<ParallelBlock>();
+        services.AddBlock<JoinBlock>();
+        services.AddBlock<SubWorkflowBlock>();
+        services.AddBlock<TryCatchFinallyBlock>();
+        services.AddBlock<RetryBlock>();
+        services.AddBlock<CronTriggerBlock>();
+
         services.TryAddSingleton<ISmtpClient, SystemNetSmtpClient>();
         return services.AddBlockRegistry();
     }
