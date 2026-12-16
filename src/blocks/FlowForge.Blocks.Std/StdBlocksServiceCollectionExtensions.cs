@@ -61,6 +61,21 @@ public static class StdBlocksServiceCollectionExtensions
 
         // DB (4)
         services.AddBlock<SqlQueryBlock>();
+        services.AddBlock<StoredProcBlock>();
+        services.AddBlock<DeleteRowsBlock>();
+        services.AddBlock<TableTruncateBlock>();
+        services.AddBlock<TableExistsBlock>();
+        services.AddBlock<DbHealthCheckBlock>();
+        services.AddBlock<ConnectionTestBlock>();
+        services.AddBlock<SchemaIntrospectBlock>();
+        services.AddBlock<ExplainPlanBlock>();
+        services.AddBlock<IndexMaintenanceBlock>();
+        services.AddBlock<CdcReadBlock>();
+        services.AddBlock<AdvisoryLockBlock>();
+        services.AddBlock<DeadlockRetryBlock>();
+        services.AddBlock<SequenceNextBlock>();
+        services.AddBlock<JsonbQueryBlock>();
+        services.AddBlock<FullTextSearchBlock>();
         services.AddBlock<SqlExecuteBlock>();
         services.AddBlock<ExecuteScalarBlock>();
         services.AddBlock<UpsertBlock>();
