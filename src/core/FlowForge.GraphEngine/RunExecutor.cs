@@ -79,7 +79,7 @@ public sealed class RunExecutor(
         if (state.Status is not (RunStatus.Failed or RunStatus.Paused or RunStatus.Cancelled))
             throw new InvalidOperationException($"Run {runId} в статусе {state.Status} — resume недоступен");
 
-        var definition = await workflowRepository.GetAsync(state.WorkflowId, ct)
+        var definition = await workflowRepository.GetAsync(state.WorkflowId, null, ct)
             ?? throw new KeyNotFoundException($"Сценарий {state.WorkflowId} не найден (нужен IWorkflowRepository)");
         var graph = new WorkflowGraph(definition.Nodes, definition.Edges);
         graph.ValidateBlocks(registry, definition.Id);
@@ -752,7 +752,7 @@ public sealed class RunExecutor(
 
     private static void SeedTriggers(WorkflowGraph graph, RunContext rc, RunOptions options)
     {
-        var triggerItems = options.InitialItems is { Count: > 0 } items
+        IReadOnlyList<JsonObject> triggerItems = options.InitialItems is { Count: > 0 } items
             ? [.. items.Select(i => CloneJson(i.Json))]
             : [options.Trigger?.DeepClone().AsObject() ?? new JsonObject()];
         foreach (var node in graph.Nodes.Values.Where(n => n.IsTrigger))
@@ -774,7 +774,7 @@ public sealed class RunExecutor(
         var result = new Dictionary<string, object?>(StringComparer.Ordinal);
         foreach (var param in workflow.Params)
             result[param.Name] = param.Default is null ? null : JsonToClr(param.Default);
-        foreach (var (name, value) in options.Params ?? [])
+        foreach (var (name, value) in options.Params ?? new Dictionary<string, object?>())
             result[name] = value;
         return result;
     }
