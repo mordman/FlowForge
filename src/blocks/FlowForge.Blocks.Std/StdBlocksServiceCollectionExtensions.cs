@@ -96,6 +96,19 @@ public static class StdBlocksServiceCollectionExtensions
         services.AddBlock<CheckPermissionBlock>();
         services.AddBlock<CheckRoleBlock>();
         services.AddBlock<CheckPolicyBlock>();
+        services.AddBlock<SoapCallBlock>();
+        services.AddBlock<GraphQlBlock>();
+        services.AddBlock<HttpDownloadBlock>();
+        services.AddBlock<FtpTransferBlock>();
+        services.AddBlock<SftpTransferBlock>();
+        services.AddBlock<S3ObjectBlock>();
+        services.AddBlock<SmbCopyBlock>();
+        services.AddBlock<TcpSocketBlock>();
+        services.AddBlock<WakeOnLanBlock>();
+        services.TryAddSingleton<IFtpTransfer, FluentFtpTransfer>();
+        services.TryAddSingleton<ISftpTransfer, SshNetSftpTransfer>();
+        services.TryAddSingleton<ISmbTransfer, UncSmbTransfer>();
+        services.TryAddSingleton<IObjectStorage>(new MinioObjectStorage("localhost:9000", "minioadmin", "minioadmin"));   // dev-endpoint; прод-регистрация хостом
         services.AddSingleton<ILdapProvider, LdapProvider>();
         services.AddBlock<SqlExecuteBlock>();
         services.AddBlock<ExecuteScalarBlock>();
