@@ -28,6 +28,10 @@ public sealed class RunExecutor(
 
     public async Task<RunState> ExecuteAsync(
         WorkflowDefinition workflow, RunOptions? options = null, CancellationToken ct = default)
+        => await ExecuteAsync(workflow, options, depth: 0, ct);
+
+    private async Task<RunState> ExecuteAsync(
+        WorkflowDefinition workflow, RunOptions? options, int depth, CancellationToken ct)
     {
         options ??= RunOptions.Default;
         var graph = new WorkflowGraph(workflow.Nodes, workflow.Edges);
@@ -49,7 +53,7 @@ public sealed class RunExecutor(
         foreach (var node in graph.Nodes.Values)
             state.SetNode(node.Id, NodeRunState.PendingState(node.Id));
 
-        var rc = new RunContext(graph, state, SeedVars(workflow), options, depth: 0,
+        var rc = new RunContext(graph, state, SeedVars(workflow), options, depth: depth,
             maxConcurrency: Math.Max(1, workflow.Settings.MaxConcurrency));
         SeedTriggers(graph, rc, options);
 
@@ -238,15 +242,18 @@ public sealed class RunExecutor(
                     if (policy is "skip" or "empty")
                     {
                         var delivered = buffers.Select(b => b.FromNode).ToHashSet(StringComparer.Ordinal);
+                        var added = false;
                         foreach (var edge in inEdges.Where(e =>
                                      !delivered.Contains(WorkflowGraph.SplitPort(e.From).Node)))
                         {
                             var (fromNode, fromPort) = WorkflowGraph.SplitPort(edge.From);
                             rc.AddBuffer(nodeId, new NodeBuffer(
                                 fromNode, fromPort, "skipped", policy == "empty" ? [new JsonObject()] : []));
+                            added = true;
                         }
 
-                        changed = true;
+                        if (added)
+                            changed = true;
                     }
                 }
             }
@@ -581,7 +588,7 @@ public sealed class RunExecutor(
             UserId: rc.State.UserId,
             Trigger: input.FirstOrDefault(),
             InitialItems: [.. input.Select(json => new Item(CloneJson(json)))]);
-        var nestedState = await ExecuteAsync(nested, nestedOptions, ct);
+        var nestedState = await ExecuteAsync(nested, nestedOptions, rc.Depth + 1, ct);
         if (nestedState.Status != RunStatus.Succeeded)
             throw new InvalidOperationException(
                 $"FLW.SubWorkflow: суб-сценарий {workflowId} завершился как {nestedState.Status}: {nestedState.Error}");
