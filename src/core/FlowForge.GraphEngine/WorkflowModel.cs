@@ -31,7 +31,9 @@ public sealed record WorkflowDefinition(
         {
             ["name"] = p.Name, ["type"] = p.Type, ["default"] = p.Default, ["required"] = p.Required,
         })]),
-        ["nodes"] = new JsonArray([.. Nodes.Select(n => new JsonObject
+        ["graph"] = new JsonObject
+        {
+            ["nodes"] = new JsonArray([.. Nodes.Select(n => new JsonObject
         {
             ["id"] = n.Id, ["type"] = n.Type, ["version"] = n.Version, ["title"] = n.Title,
             ["config"] = n.Config.DeepClone(),
@@ -39,10 +41,11 @@ public sealed record WorkflowDefinition(
             ["missingBranchPolicy"] = n.MissingBranchPolicy, ["executeOnce"] = n.ExecuteOnce,
             ["checkpoint"] = n.Checkpoint, ["idempotencyKey"] = n.IdempotencyKey,
         })]),
-        ["edges"] = new JsonArray([.. Edges.Select(e => new JsonObject
-        {
-            ["from"] = e.From, ["to"] = e.To, ["type"] = e.Type, ["condition"] = e.Condition,
-        })]),
+            ["edges"] = new JsonArray([.. Edges.Select(e => new JsonObject
+            {
+                ["from"] = e.From, ["to"] = e.To, ["type"] = e.Type, ["condition"] = e.Condition,
+            })]),
+        },
     };
 
     public static WorkflowDefinition Parse(JsonObject json)
