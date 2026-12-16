@@ -26,4 +26,15 @@ jobs:
         with:
           dotnet-version: 10.0.x
       - run: dotnet build src/FlowForge.sln -c Release
-      - run: dotnet test src/FlowForge.sln -c Release --no-build --blame-hang-timeout 3m --blame-hang-dump-type none
+      - run: >-
+          dotnet test src/FlowForge.sln -c Release --no-build
+          --blame-hang-timeout 3m --blame-hang-dump-type mini
+          --blame-crash --blame-crash-dump-type mini
+      - name: TestResults в артефакт (дампы/последовательности blame)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: testresults
+          path: |
+            **/TestResults/**
+          if-no-files-found: ignore
