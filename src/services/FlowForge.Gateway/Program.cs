@@ -46,6 +46,7 @@ builder.Services.AddSingleton(sp => new DbCredentialHub(
         MasterKeyBase64 = config["FlowForge:CredentialsMasterKeyBase64"],
     }));
 builder.Services.AddSingleton<FlowForge.Blocks.ICredentialResolver>(sp => sp.GetRequiredService<DbCredentialHub>());
+builder.Services.TryAddSingleton<FlowForge.Blocks.IPermissionEvaluator, AllowAllPermissionEvaluator>();  // dev-fallback §13; prod-политики — M2+
 builder.Services.AddSingleton<FlowForge.Blocks.IDbProviderFactory, ThrowingDbFactory>();
 builder.Services.AddSingleton<FlowForge.Blocks.IHttpClientFactory, ThrowingHttpFactory>();
 

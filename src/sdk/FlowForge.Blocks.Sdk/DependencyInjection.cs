@@ -39,6 +39,9 @@ public static class BlockPipelineExtensions
         configure(builder);
         var pipeline = builder.Build();
         services.TryAddSingleton(pipeline);
+        // ctor-порты блоков всегда разрешимы: dev-fallback, прод-регистрации overrides (TryAdd)
+        services.TryAddSingleton<IPermissionEvaluator, AllowAllPermissionEvaluator>();
+        services.TryAddSingleton<IBlockInputValidator, AlwaysValidValidator>();
         return services;
     }
 
