@@ -158,12 +158,18 @@ public sealed class RunExecutor(
             var ready = pending.Where(IsReady(rc)).ToList();
             if (ready.Count == 0)
             {
-                ResolveDeadlocks(rc);
+                var changed = ResolveDeadlocks(rc);
+                pending = PendingNodes(rc);
+                if (pending.Count == 0)
+                    return;                       // всё терминально (skipped включены)
                 ready = pending.Where(IsReady(rc)).ToList();
                 if (ready.Count == 0)
                 {
-                    var blocked = string.Join(", ", PendingNodes(rc));
-                    throw new InvalidOperationException($"движок: узлы заблокированы без прогресса ({blocked})");
+                    if (changed)
+                        continue;                // пропуск узлов — сам по себе прогресс
+                    var blocked = string.Join(", ", pending);
+                    throw new InvalidOperationException(
+                        $"движок: узлы заблокированы без прогресса ({blocked})");
                 }
             }
 
@@ -197,9 +203,11 @@ public sealed class RunExecutor(
             .Where(id => rc.Subset is null || rc.Subset.Contains(id))
             .Where(id => rc.State.Node(id).Status == NodeStatus.Pending)];
 
-    /// <summary>Ветви, которые уже не пришлют партию: пропуск узлов и маркеры skipped (§1.4 all).</summary>
-    private void ResolveDeadlocks(RunContext rc)
+    /// <summary>Ветви, которые уже не пришлют партию: пропуск узлов и маркеры skipped (§1.4 all).
+    /// Возвращает true, если состояние изменилось (прогресс для планировщика).</summary>
+    private bool ResolveDeadlocks(RunContext rc)
     {
+        var changedAny = false;
         bool changed;
         do
         {
@@ -242,8 +250,13 @@ public sealed class RunExecutor(
                     }
                 }
             }
+
+            if (changed)
+                changedAny = true;
         }
         while (changed);
+
+        return changedAny;
     }
 
     private void PropagateSkipped(RunContext rc, string nodeId)
@@ -697,10 +710,17 @@ public sealed class RunExecutor(
             var ready = pending.Where(IsReady(regionRc)).ToList();
             if (ready.Count == 0)
             {
-                ResolveDeadlocks(regionRc);
+                var changed = ResolveDeadlocks(regionRc);
+                pending = PendingNodes(regionRc);
+                if (pending.Count == 0)
+                    break;
                 ready = pending.Where(IsReady(regionRc)).ToList();
                 if (ready.Count == 0)
+                {
+                    if (changed)
+                        continue;
                     throw new InvalidOperationException($"контейнер[{label}]: регион заблокирован");
+                }
             }
 
             try

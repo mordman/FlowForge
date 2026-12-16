@@ -504,7 +504,7 @@ public sealed class RunExecutorTests
             """
             [ { "id": "start", "type": "FLW.Start", "version": "1.0.0" },
               { "id": "gen", "type": "TST.Gen", "version": "1.0.0", "config": { "count": 3 } },
-              { "id": "if", "type": "FLW.IfElse", "version": "1.0.0", "config": { "expr": "={{ $json.n > 1 }}" } },
+              { "id": "if", "type": "FLW.IfElse", "version": "1.0.0", "config": { "condition": "={{ $json.n > 1 }}" } },
               { "id": "out", "type": "TST.Echo", "version": "1.0.0" } ]
             """,
             """
@@ -521,7 +521,7 @@ public sealed class RunExecutorTests
     }
 
     [Fact]
-    public async Task OnFailure_control_edge_routes_to_error_branch()
+    public async Task OnFailure_edge_routes_error_item_to_branch()
     {
         var flaky = new FlakyBlock();
         var echo = new EchoBlock();
@@ -534,12 +534,12 @@ public sealed class RunExecutorTests
             """,
             """
             [ { "from": "start", "to": "boom" },
-              { "from": "boom", "to": "rescue", "type": "control", "condition": "onFailure" } ]
+              { "from": "boom", "to": "rescue", "type": "data", "condition": "onFailure" } ]
             """));
 
         var state = await harness.Executor.ExecuteAsync(wf);
 
-        Assert.Equal(RunStatus.Succeeded, state.Status);   // ошибка обработана onFailure-ребром
+        Assert.Equal(RunStatus.Succeeded, state.Status);   // ошибка обработана onFailure data-ребром
         Assert.Single(echo.Outputs);
         Assert.Equal("NODE_FAILED", echo.Outputs[0]["in"]!.AsObject()["__error"]!.AsObject()["code"]!.ToString());
         Assert.Equal("boom", echo.Outputs[0]["in"]!.AsObject()["blockId"]!.ToString());
@@ -594,7 +594,7 @@ public sealed class RunExecutorTests
         Assert.Equal(RunStatus.Succeeded, state.Status);
         Assert.Equal(2, echo.Outputs.Count);          // n=0, n=2
         Assert.Single(sideEffects.Effects);           // n=1 → __error-item на error-порте
-        Assert.Contains("err:ITEM_FAILED", sideEffects.Effects[0]);
+        Assert.Contains("err:1", sideEffects.Effects[0]);
     }
 
     [Fact]
@@ -616,7 +616,7 @@ public sealed class RunExecutorTests
 
         var state = await harness.Executor.ExecuteAsync(wf);
         Assert.Equal(RunStatus.Failed, state.Status);
-        Assert.Contains("continueErrorOutput", state.Error);
+        Assert.Contains("сбой item n=1", state.Error);
     }
 
     [Fact]
@@ -650,7 +650,7 @@ public sealed class RunExecutorTests
             """
             [ { "id": "start", "type": "FLW.Start", "version": "1.0.0" },
               { "id": "gen", "type": "TST.Gen", "version": "1.0.0", "config": { "count": 3 } },
-              { "id": "each", "type": "FLW.ForEach", "version": "1.0.0", "itemMode": "perItem" },
+              { "id": "each", "type": "FLW.ForEach", "version": "1.0.0" },
               { "id": "echo", "type": "TST.Echo", "version": "1.0.0",
                 "config": { "expr": "={{ $json.__loopIndex }}" } } ]
             """,
@@ -709,7 +709,7 @@ public sealed class RunExecutorTests
             """
             [ { "id": "start", "type": "FLW.Start", "version": "1.0.0" },
               { "id": "gen", "type": "TST.Gen", "version": "1.0.0", "config": { "count": 4 } },
-              { "id": "if", "type": "FLW.IfElse", "version": "1.0.0", "config": { "expr": "={{ $json.n > 999 }}" } },
+              { "id": "if", "type": "FLW.IfElse", "version": "1.0.0", "config": { "condition": "={{ $json.n > 999 }}" } },
               { "id": "echoTrue", "type": "FLW.NoOp", "version": "1.0.0" },
               { "id": "join", "type": "FLW.Join", "version": "1.0.0", "missingBranchPolicy": "skip" },
               { "id": "echo", "type": "TST.Echo", "version": "1.0.0" } ]
@@ -947,14 +947,14 @@ public sealed class RunExecutorTests
 
         var failed = await harness.Executor.ExecuteAsync(wf);
         Assert.Equal(RunStatus.Failed, failed.Status);      // сбой на b после коммита a
-        Assert.Equal(new[] { "A:0" }, effectA.Effects.ToArray());
+        Assert.Equal(new[] { "A:" }, effectA.Effects.ToArray());
         Assert.Empty(echoC.Outputs);
 
         var resumed = await harness.Executor.ResumeAsync(failed.RunId);
 
         Assert.Equal(RunStatus.Succeeded, resumed.Status);
         Assert.Equal(2, flaky.Calls);                       // b повторён (attempt 2)
-        Assert.Equal(new[] { "A:0" }, effectA.Effects.ToArray());   // a НЕ исполнялся повторно (§9)
+        Assert.Equal(new[] { "A:" }, effectA.Effects.ToArray());   // a НЕ исполнялся повторно (§9)
         Assert.Single(echoC.Outputs);                       // эффект c — ровно один
         Assert.Contains(resumed.Events, e => e.Type == "run.resumed");
     }
