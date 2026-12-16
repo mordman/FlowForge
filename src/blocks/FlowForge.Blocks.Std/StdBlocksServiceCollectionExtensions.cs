@@ -120,6 +120,14 @@ public static class StdBlocksServiceCollectionExtensions
         services.AddBlock<DiscordSendBlock>();
         services.AddBlock<WebPushNotifyBlock>();
         services.AddBlock<MobilePushNotifyBlock>();
+        services.AddBlock<EmailReceiveBlock>();
+        services.AddBlock<EmailGraphBlock>();
+        services.AddBlock<TelegramReceiveBlock>();
+        services.AddBlock<SlackEventsBlock>();
+        services.AddBlock<WhatsAppReceiveBlock>();
+        services.AddBlock<SmsReceiveBlock>();
+        services.AddBlock<TeamsReceiveBlock>();
+        services.TryAddSingleton<IMailInbox, MailKitImapInbox>();
         var brokers = new Dictionary<string, IMqBroker>(StringComparer.OrdinalIgnoreCase)
         {
             ["memory"] = new InMemoryMqBroker(),
