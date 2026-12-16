@@ -76,6 +76,14 @@ public static class StdBlocksServiceCollectionExtensions
         services.AddBlock<SequenceNextBlock>();
         services.AddBlock<JsonbQueryBlock>();
         services.AddBlock<FullTextSearchBlock>();
+        services.AddBlock<BulkCopyBlock>();
+        services.AddBlock<BulkExportBlock>();
+        services.AddBlock<CopyTableBlock>();
+        services.AddBlock<SyncTablesBlock>();
+        services.AddBlock<DbMigrationBlock>();
+        services.AddBlock<BackupDatabaseBlock>();
+        services.AddBlock<RestoreDatabaseBlock>();
+        services.AddBlock<LookupCacheBlock>();
         services.AddBlock<SqlExecuteBlock>();
         services.AddBlock<ExecuteScalarBlock>();
         services.AddBlock<UpsertBlock>();
