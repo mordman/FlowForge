@@ -113,6 +113,13 @@ public static class StdBlocksServiceCollectionExtensions
         services.AddBlock<MqttSubscribeBlock>();
         services.AddBlock<RedisCacheBlock>();
         services.AddBlock<MongoQueryBlock>();
+        services.AddBlock<SlackSendBlock>();
+        services.AddBlock<TeamsSendBlock>();
+        services.AddBlock<WhatsAppSendBlock>();
+        services.AddBlock<SmsSendBlock>();
+        services.AddBlock<DiscordSendBlock>();
+        services.AddBlock<WebPushNotifyBlock>();
+        services.AddBlock<MobilePushNotifyBlock>();
         var brokers = new Dictionary<string, IMqBroker>(StringComparer.OrdinalIgnoreCase)
         {
             ["memory"] = new InMemoryMqBroker(),
