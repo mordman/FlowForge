@@ -1,0 +1,39 @@
+{
+  "schemaVersion": "1.0",
+  "metadata": {
+    "id": "inn-gate",
+    "name": "Валидация ИНН поставщиков (кастомный блок)",
+    "description": "Эталонный сценарий (в): ReadCsv → CUSTOM.InnValidator (perItem, onError=continueErrorOutput) → IfElse → WriteCsv(валидные) + OPS.Log(отклонённые). Гейт M1 §18.16: custom block + onError precedence + executeOnce/item semantics.",
+    "version": "1.0.0",
+    "author": "FlowForge M1.4",
+    "tags": ["etalon", "m1-gate", "custom-block"]
+  },
+  "params": [
+    { "name": "sourcePath", "type": "string", "title": "CSV с колонкой inn", "default": "/data/in/suppliers.csv" },
+    { "name": "validPath", "type": "string", "title": "Выход: валидные", "default": "/data/out/suppliers-valid.csv" }
+  ],
+  "settings": { "timezone": "Europe/Moscow", "executionTimeoutMs": 600000, "maxConcurrency": 4 },
+  "graph": {
+    "nodes": [
+      { "id": "start", "type": "FLW.Start", "version": "1.0.0", "title": "Старт" },
+      { "id": "read", "type": "ETL.ReadCsv", "version": "1.0.0", "title": "Чтение CSV",
+        "config": { "path": "={{ $params.sourcePath }}", "delimiter": "auto", "hasHeader": true } },
+      { "id": "inn", "type": "CUSTOM.InnValidator", "version": "1.0.0", "title": "Проверка ИНН",
+        "itemMode": "perItem", "onError": "continueErrorOutput",
+        "config": { "field": "inn" } },
+      { "id": "gate", "type": "FLW.IfElse", "version": "1.0.0", "title": "Валидные / отклонённые",
+        "config": { "condition": "={{ $json.innValid == true }}" } },
+      { "id": "valid", "type": "ETL.WriteCsv", "version": "1.0.0", "title": "Валидные → CSV",
+        "config": { "path": "={{ $params.validPath }}", "delimiter": ";", "columns": ["inn", "name"] } },
+      { "id": "reject", "type": "OPS.Log", "version": "1.0.0", "title": "Журнал отклонённых",
+        "itemMode": "perItem", "config": { "level": "Warning", "message": "Отклонён ИНН: {{ $json.inn }}" } }
+    ],
+    "edges": [
+      { "from": "start", "to": "read" },
+      { "from": "read", "to": "inn" },
+      { "from": "inn:valid", "to": "gate" },
+      { "from": "inn:invalid", "to": "reject" },
+      { "from": "gate:true", "to": "valid" }
+    ]
+  }
+}

@@ -211,4 +211,17 @@ public sealed class ApiTests
         Assert.Equal("httpBasic", (string?)row["kind"]!);
         Assert.Null(row["fields"]);   // значения недоступны (§7 write-only)
     }
+
+    [Fact]
+    public async Task Editor_page_is_served()
+    {
+        using var factory = CreateFactory();
+        using var client = factory.CreateClient();
+
+        var response = await client.GetAsync("/editor/index.html");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var html = await response.Content.ReadAsStringAsync();
+        Assert.Contains("FlowForge", html);          // тулбокс/канвас MVP (ADR-0005)
+        Assert.Contains("/api/v1/blocks", html);     // каталог блоков
+    }
 }

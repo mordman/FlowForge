@@ -31,7 +31,7 @@
     "nodes": [
       { "id": "cron", "type": "TIM.CronTrigger", "version": "1.0.0", "title": "Каждый день в 06:00", "config": { "expr": "0 6 * * *", "misfire": "catchUpOne", "overlap": "skip" } },
       { "id": "read", "type": "ETL.ReadCsv", "version": "1.0.0", "title": "Чтение CSV", "config": { "path": "={{ $params.sourcePath }}", "encoding": "utf-8", "delimiter": ";" } },
-      { "id": "filter", "type": "ETL.FilterRows", "version": "1.0.0", "title": "Только положительные суммы", "config": { "expr": "={{ $json.amount > 0 }}" },
+      { "id": "filter", "type": "ETL.FilterRows", "version": "1.0.0", "title": "Только положительные суммы", "config": { "condition": "={{ $json.amount > 0 }}" },
         "policies": { "timeoutMs": 30000 } },
       { "id": "foreach", "type": "FLW.ForEach", "version": "1.0.0", "title": "Обработка построчно", "itemMode": "perItem", "onError": "continueErrorOutput",
         "config": { "parallel": 2 },
@@ -39,11 +39,11 @@
         "checkpoint": true,
         "idempotencyKey": "{{ $execution.id }}:foreach:{{ $item.index }}" },
       { "id": "split", "type": "ETL.SplitOut", "version": "1.0.0", "title": "Строки счёта → отдельные items", "config": { "field": "lines" } },
-      { "id": "limit", "type": "ETL.Limit", "version": "1.0.0", "title": "Первые 100 items", "config": { "keep": 100 } },
+      { "id": "limit", "type": "ETL.Limit", "version": "1.0.0", "title": "Первые 100 items", "config": { "max": 100 } },
       { "id": "write", "type": "ETL.WriteCsv", "version": "1.0.0", "title": "Запись CSV", "config": { "path": "={{ $params.targetPath }}", "overwrite": true },
         "policies": { "timeoutMs": 120000 } },
       { "id": "notify", "type": "SND.TelegramSend", "version": "1.0.0", "title": "Уведомление в Telegram",
-        "config": { "chatId": "-1001234567890", "text": "Обработано строк: {{ $('write').all().length }}, отклонено: {{ $vars.rejected }}", "credentialRef": "cred://telegram-bot" },
+        "config": { "chatId": "-1001234567890", "text": "Обработано строк: {{ $('write').all().length }}, отклонено: {{ $vars.rejected }}", "credential": "cred://telegram-bot" },
         "policies": { "retryOnFail": { "times": 3, "intervalMs": 2000, "backoff": "fixed" }, "timeoutMs": 15000 } },
       { "id": "logerr", "type": "OPS.Log", "version": "1.0.0", "title": "Журнал ошибочных items",
         "itemMode": "perItem", "config": { "level": "Warning", "message": "Отклонён item: {{ $json.error.code }}" } }

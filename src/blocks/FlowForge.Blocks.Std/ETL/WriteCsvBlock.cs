@@ -1,12 +1,16 @@
 using System.Text;
 using System.Text.Json.Nodes;
+using FlowForge.Expressions;
 
 namespace FlowForge.Blocks.Std;
 
-/// <summary>ETL-02 WriteCsv: items → CSV-текст в поле targetField (§4.3).</summary>
+/// <summary>ETL-02 WriteCsv: items → CSV. M1.4: config.path (выражение) — запись в IFileStorage
+/// (режим эталона (а)); без path — CSV-текст в поле targetField входного item.</summary>
 [Block("ETL.WriteCsv", "1.0.0", Category = "ETL", DisplayName = "WriteCsv (items → CSV)")]
-public sealed class WriteCsvBlock : IBlock
+public sealed class WriteCsvBlock(IFileStorage files) : IBlock
 {
+    private static readonly ExpressionEngine Engine = new();
+
     public string TypeId => "ETL.WriteCsv";
     public string Version => "1.0.0";
 
@@ -14,15 +18,16 @@ public sealed class WriteCsvBlock : IBlock
         {
           "type": "object",
           "properties": {
+            "path": { "type": "string", "title": "Путь результата в хранилище (выражение)" },
             "delimiter": { "type": "string", "default": ",", "title": "Разделитель" },
             "includeHeader": { "type": "boolean", "default": true, "title": "Строка заголовков" },
             "columns": { "type": "array", "items": { "type": "string" }, "title": "Колонки (пусто = авто)" },
-            "targetField": { "type": "string", "default": "csv", "title": "Поле результата" }
+            "targetField": { "type": "string", "default": "csv", "title": "Поле результата (без path)" }
           }
         }
         """));
 
-    public Task<BlockResult> ExecuteAsync(BlockContext ctx, CancellationToken ct)
+    public async Task<BlockResult> ExecuteAsync(BlockContext ctx, CancellationToken ct)
     {
         var delimiter = Csv.ResolveDelimiter(ctx.Config.Get<string>("delimiter") ?? ",", "");
         var includeHeader = ctx.Config.Get<bool?>("includeHeader") ?? true;
@@ -49,9 +54,26 @@ public sealed class WriteCsvBlock : IBlock
             sb.AppendLine(string.Join(delimiter, cells));
         }
 
+        var pathTemplate = ctx.Config.Get<string>("path");
+        if (!string.IsNullOrEmpty(pathTemplate))
+        {
+            var ectx = ExpressionBridge.Context(ctx, ctx.Input.Items.FirstOrDefault());
+            var path = Engine.Interpolate(pathTemplate, ectx);
+            await using var stream = new MemoryStream(Encoding.UTF8.GetBytes(sb.ToString()));
+            await files.WriteAsync(path, stream, ct);
+            return new BlockResult(new Dictionary<string, List<Item>>
+            {
+                ["main"] = [new Item(new JsonObject
+                {
+                    ["path"] = path,
+                    ["rows"] = ctx.Input.Items.Count,
+                })],
+            });
+        }
+
         var outItem = new JsonObject { [targetField] = sb.ToString() };
-        return Task.FromResult(new BlockResult(
-            new Dictionary<string, List<Item>> { ["main"] = [new Item(outItem)] }));
+        return new BlockResult(
+            new Dictionary<string, List<Item>> { ["main"] = [new Item(outItem)] });
     }
 
     internal static string CellOf(JsonNode? node) => node switch

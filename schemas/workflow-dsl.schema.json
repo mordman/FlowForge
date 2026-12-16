@@ -101,7 +101,7 @@
       "additionalProperties": false,
       "properties": {
         "id": { "$ref": "#/$defs/identifier" },
-        "type": { "type": "string", "pattern": "^[A-Z]{2,4}\\.[A-Za-z][A-Za-z0-9]*$" },
+        "type": { "type": "string", "pattern": "^[A-Z]{2,6}\\.[A-Za-z][A-Za-z0-9]*$" },
         "version": { "$ref": "#/$defs/semver" },
         "kind": { "enum": ["block", "group", "subworkflow"], "default": "block" },
         "title": { "type": "string" },

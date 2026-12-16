@@ -66,6 +66,15 @@ using (var scope = app.Services.CreateScope())
 }
 
 app.UseCors();
+app.UseStaticFiles();   // /editor/index.html — канвас MVP (ADR-0005)
+app.UseStaticFiles();   // /editor/index.html — канвас MVP (ADR-0005)
+app.UseStaticFiles();   // /editor/index.html — канвас MVP (ADR-0005)
+app.UseStaticFiles();   // /editor/index.html — канвас MVP (ADR-0005)
+app.UseStaticFiles();   // /editor/index.html — канвас MVP (ADR-0005)
+app.UseStaticFiles();   // /editor/index.html — канвас MVP (ADR-0005)
+app.UseStaticFiles();   // /editor/index.html — канвас MVP (ADR-0005)
+app.UseStaticFiles();   // /editor/index.html — канвас MVP (ADR-0005)
+app.UseStaticFiles();   // /editor/index.html — канвас MVP (ADR-0005)
 
 // ── /api/v1 (§14): 14 эндпоинтов M1 ─────────────────────────────────────
 

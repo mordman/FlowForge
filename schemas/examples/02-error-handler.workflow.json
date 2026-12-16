@@ -24,8 +24,8 @@
         "config": {
           "to": "={{ $params.opsEmail }}",
           "subject": "[FlowForge] Run failed: {{ $('errin').item.json.workflow.name }}",
-          "body": "Код: {{ $('errin').item.json.error.code }}\nRun: {{ $('errin').item.json.runId }}\nБлок: {{ $('errin').item.json.blockId }} ({{ $('errin').item.json.blockType }})\nПопыток: {{ $('errin').item.json.attempt }}",
-          "credentialRef": "cred://smtp"
+          "text": "Код: {{ $('errin').item.json.error.code }}\nRun: {{ $('errin').item.json.runId }}\nБлок: {{ $('errin').item.json.blockId }} ({{ $('errin').item.json.blockType }})\nПопыток: {{ $('errin').item.json.attempt }}",
+          "credential": "cred://smtp"
         },
         "policies": { "retryOnFail": { "times": 2, "intervalMs": 5000, "backoff": "fixed" }, "timeoutMs": 30000 } },
       { "id": "audit", "type": "OPS.AuditEvent", "version": "1.0.0", "title": "Аудит-след",

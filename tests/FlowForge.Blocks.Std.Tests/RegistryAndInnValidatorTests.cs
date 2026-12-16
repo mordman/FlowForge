@@ -15,6 +15,7 @@ public sealed class RegistryAndInnValidatorTests
     public void Registry_lists_all_standard_blocks_plus_custom()
     {
         var services = new ServiceCollection()
+            .AddBlockPipelineDefaults()   // IAuditSink/DevNull для AuditEventBlock
             .AddStandardBlocks()
             .AddFlowForgeStorage()
             .AddBlock<InnValidatorBlock>();
@@ -22,7 +23,7 @@ public sealed class RegistryAndInnValidatorTests
 
         var registry = provider.GetRequiredService<BlockRegistry>();
 
-        Assert.Equal(46, registry.List().Count);
+        Assert.Equal(47, registry.List().Count);
         Assert.True(registry.Exists("ETL.ReadCsv"));
         Assert.True(registry.Exists("FLW.Merge"));
         Assert.True(registry.Exists("FS.ReadFile"));
@@ -32,6 +33,7 @@ public sealed class RegistryAndInnValidatorTests
         Assert.True(registry.Exists("FLW.ForEach"));
         Assert.True(registry.Exists("FLW.Retry"));
         Assert.True(registry.Exists("TIM.CronTrigger"));
+        Assert.True(registry.Exists("OPS.AuditEvent"));
         Assert.True(registry.Exists("SCR.JavaScript"));
         Assert.True(registry.Exists("CUSTOM.InnValidator"));
         Assert.IsType<ReadCsvBlock>(registry.Resolve("ETL.ReadCsv"));
@@ -40,7 +42,7 @@ public sealed class RegistryAndInnValidatorTests
     [Fact]
     public void Registry_unknown_block_throws()
     {
-        var services = new ServiceCollection().AddStandardBlocks().AddFlowForgeStorage();
+        var services = new ServiceCollection().AddBlockPipelineDefaults().AddStandardBlocks().AddFlowForgeStorage();
         using var provider = services.BuildServiceProvider();
 
         var registry = provider.GetRequiredService<BlockRegistry>();
@@ -50,7 +52,7 @@ public sealed class RegistryAndInnValidatorTests
     [Fact]
     public void Registry_descriptor_carries_category_and_schema()
     {
-        var services = new ServiceCollection().AddStandardBlocks().AddFlowForgeStorage();
+        var services = new ServiceCollection().AddBlockPipelineDefaults().AddStandardBlocks().AddFlowForgeStorage();
         using var provider = services.BuildServiceProvider();
 
         var registry = provider.GetRequiredService<BlockRegistry>();
