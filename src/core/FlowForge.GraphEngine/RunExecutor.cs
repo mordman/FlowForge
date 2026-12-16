@@ -518,13 +518,52 @@ public sealed class RunExecutor(
             foreach (var edge in rc.Graph.OutEdges(def.Id).Where(e =>
                      {
                          var (_, fromPort) = WorkflowGraph.SplitPort(e.From);
-                         return fromPort == port;
+                         return fromPort == port && e.Condition == "onSuccess";   // условные — в DispatchConditionals/DispatchFailure
                      }))
             {
                 var target = WorkflowGraph.SplitPort(edge.To).Node;
                 var payload = edge.Type == "control" ? [] : items;   // control: только активация (§5.1)
                 Deliver(rc, target, new NodeBuffer(def.Id, port, edge.Type, payload));
             }
+
+        DispatchConditionals(rc, def, outputs, failed: false);
+    }
+
+    /// <summary>Условные рёбра (§5.1): onCompletion — всегда после терминала узла;
+    /// expression — логическое выражение над $json/$('Узел') источника.</summary>
+    private void DispatchConditionals(
+        RunContext rc, GraphNodeDef def, Dictionary<string, List<JsonObject>> outputs, bool failed)
+    {
+        foreach (var edge in rc.Graph.OutEdges(def.Id).Where(e =>
+                     e.Condition is "onCompletion" or "expression"
+                     && WorkflowGraph.SplitPort(e.From).Port == WorkflowGraph.MainPort))
+        {
+            if (edge.Condition == "onCompletion" && !failed)
+            {
+                var target = WorkflowGraph.SplitPort(edge.To).Node;
+                Deliver(rc, target, new NodeBuffer(def.Id, WorkflowGraph.MainPort, "control", []));
+                continue;
+            }
+
+            if (edge.Condition == "expression" && !failed && edge.Expr is { Length: > 0 })
+            {
+                var ectx = new ExpressionContext
+                {
+                    Json = outputs.GetValueOrDefault(WorkflowGraph.MainPort)?.FirstOrDefault(),
+                    NodeOutputs = rc.NodeOutputsSnapshot(),
+                    Params = rc.ParamsSnapshot(),
+                    Vars = rc.Vars.Snapshot().ToDictionary(kv => kv.Key, kv => kv.Value.Value),
+                    RunId = rc.State.RunId,
+                    WorkflowId = rc.State.WorkflowId,
+                    NodeId = def.Id,
+                };
+                if (ExprEngine.IsTrue(edge.Expr, ectx))
+                {
+                    var target = WorkflowGraph.SplitPort(edge.To).Node;
+                    Deliver(rc, target, new NodeBuffer(def.Id, WorkflowGraph.MainPort, "control", []));
+                }
+            }
+        }
     }
 
     /// <summary>Ошибка узла: data-партия на error-порт и/или control-активация onFailure-рёбер.</summary>
@@ -555,6 +594,15 @@ public sealed class RunExecutor(
             };
             Deliver(rc, target, new NodeBuffer(
                 def.Id, fromPort, edge.Type, edge.Type == "data" ? [errorItem] : []));
+        }
+
+        // onCompletion активируется и при падении узла (§5.1: завершение = success|failure)
+        foreach (var edge in rc.Graph.OutEdges(def.Id).Where(e =>
+                     e.Condition == "onCompletion"
+                     && WorkflowGraph.SplitPort(e.From).Port == WorkflowGraph.MainPort))
+        {
+            var target = WorkflowGraph.SplitPort(edge.To).Node;
+            Deliver(rc, target, new NodeBuffer(def.Id, WorkflowGraph.MainPort, "control", []));
         }
 
         return failureEdges.Count > 0;

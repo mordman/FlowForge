@@ -6,10 +6,22 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>FlowForge.Gateway</RootNamespace>
-    <Description>FlowForge.Gateway — логическая граница сервиса FlowForge (M0-скелет, §8 ТЗ).</Description>
+    <Description>FlowForge.Gateway — M1.3c: co-host API /api/v1 (§14) + SignalR /hubs/runs + Scheduler TIM-01 (cron, misfire/overlap); YARP-выделение — M2.</Description>
   </PropertyGroup>
+
   <ItemGroup>
+    <ProjectReference Include="..\..\sdk\FlowForge.Blocks.Abstractions\FlowForge.Blocks.Abstractions.csproj" />
+    <ProjectReference Include="..\..\sdk\FlowForge.Blocks.Sdk\FlowForge.Blocks.Sdk.csproj" />
+    <ProjectReference Include="..\..\blocks\FlowForge.Blocks.Std\FlowForge.Blocks.Std.csproj" />
+    <ProjectReference Include="..\..\core\FlowForge.GraphEngine\FlowForge.GraphEngine.csproj" />
+    <ProjectReference Include="..\..\infra\FlowForge.Persistence\FlowForge.Persistence.csproj" />
+    <ProjectReference Include="..\..\infra\FlowForge.Storage\FlowForge.Storage.csproj" />
     <ProjectReference Include="..\..\shared\FlowForge.Contracts\FlowForge.Contracts.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Cronos" Version="0.13.0" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.1" />
   </ItemGroup>
 
 </Project>

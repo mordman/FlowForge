@@ -29,13 +29,16 @@ public static class PersistenceServiceExtensions
         var options = new PersistenceOptions();
         configure?.Invoke(options);
 
-        services.AddDbContext<FlowForgeDbContext>(db =>
-        {
-            if (options.Provider == "postgres")
-                db.UseNpgsql(options.ConnectionString);
-            else
-                db.UseSqlite(options.ConnectionString);
-        });
+        // Options — singleton: синглтон-сторы потребляют DbContextOptions напрямую;
+        // сам контекст — scoped (короткие операции с EnsureCreated/SaveChanges)
+        var optionsBuilder = new DbContextOptionsBuilder<FlowForgeDbContext>();
+        if (options.Provider == "postgres")
+            optionsBuilder.UseNpgsql(options.ConnectionString);
+        else
+            optionsBuilder.UseSqlite(options.ConnectionString);
+        services.TryAddSingleton(optionsBuilder.Options);
+        services.TryAddScoped<FlowForgeDbContext>(sp =>
+            new(sp.GetRequiredService<DbContextOptions<FlowForgeDbContext>>()));
         services.TryAddSingleton(options);
         services.TryAddSingleton<IRunStore, DbRunStore>();
         services.TryAddSingleton<IWorkflowRepository, DbWorkflowRepository>();
