@@ -302,18 +302,24 @@ public sealed class RunExecutorTests
     [Fact]
     public void Compile_rejects_cycles_and_duplicate_ids()
     {
-        var nodes = """
-            [
-              { "id": "a", "type": "FLW.Start", "version": "1.0.0" },
+        var wf = Workflow(Nodes(
+            """
+            [ { "id": "a", "type": "FLW.Start", "version": "1.0.0" },
               { "id": "b", "type": "TST.Gen", "version": "1.0.0" },
-              { "id": "c", "type": "TST.Gen", "version": "1.0.0" }
-            ]
-            """;
-        Assert.Throws<InvalidOperationException>(() => new WorkflowGraph(
-            WorkflowDefinition.Parse(JsonNode.Parse($$"""{"metadata":{"id":"wf","version":"1"},"graph":{"nodes":{{nodes}},"edges":[{"from":"a","to":"b"},{"from":"b","to":"c"},{"from":"c","to":"b"}]}}""")!.AsObject()).Nodes,
-            [new GraphEdgeDef("a", "b", "data", "onSuccess", null),
-             new GraphEdgeDef("b", "c", "data", "onSuccess", null),
-             new GraphEdgeDef("c", "b", "data", "onSuccess", null)]));
+              { "id": "c", "type": "TST.Gen", "version": "1.0.0" } ]
+            """,
+            """
+            [ { "from": "a", "to": "b" }, { "from": "b", "to": "c" }, { "from": "c", "to": "b" } ]
+            """));
+        Assert.Throws<InvalidOperationException>(() => new WorkflowGraph(wf.Nodes, wf.Edges));
+
+        var duplicated = Workflow(Nodes(
+            """
+            [ { "id": "a", "type": "FLW.Start", "version": "1.0.0" },
+              { "id": "a", "type": "TST.Gen", "version": "1.0.0" } ]
+            """,
+            "[]"));
+        Assert.Throws<InvalidOperationException>(() => new WorkflowGraph(duplicated.Nodes, duplicated.Edges));
     }
 
     [Fact]
@@ -325,10 +331,17 @@ public sealed class RunExecutorTests
         Assert.Throws<InvalidOperationException>(() => new WorkflowGraph(wf.Nodes, wf.Edges));
 
         var wf2 = Workflow(Nodes(
-            """[ { "id": "a", "type": "FLW.Start", "version": "1.0.0" } ]""",
-            """));
+            """
+            [ { "id": "a", "type": "FLW.Start", "version": "1.0.0" },
+              { "id": "b", "type": "FLW.NoOp", "version": "1.0.0" } ]
+            """,
+            """[ { "from": "a", "to": "b" } ]"""));
+        var graph = new WorkflowGraph(wf2.Nodes, wf2.Edges);
+        Assert.Equal(new[] { "a", "b" }, graph.TopoOrder.ToArray());
         Assert.Throws<InvalidOperationException>(() => new WorkflowGraph(
-            wf2.Nodes, [new GraphEdgeDef("a", "a", "weird", "onSuccess", null)]));
+            wf2.Nodes, [new GraphEdgeDef("a", "b", "weird", "onSuccess", null)]));
+        Assert.Throws<InvalidOperationException>(() => new WorkflowGraph(
+            wf2.Nodes, [new GraphEdgeDef("a", "b", "data", "whenever", null)]));
     }
 
     [Fact]
