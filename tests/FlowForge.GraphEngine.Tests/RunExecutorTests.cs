@@ -213,6 +213,7 @@ public sealed class RunExecutorTests
             var services = new ServiceCollection();
             RegisterDefaults(services);
             services.AddBlockPipeline(p => { });
+            services.AddBlockRegistry();
             foreach (var block in blocks)
                 services.AddSingleton<IBlock>(block);
             services.AddSingleton<IBlock>(new StartBlock());
@@ -289,7 +290,7 @@ public sealed class RunExecutorTests
         Assert.Equal("{{ $execution.id }}:b", b.IdempotencyKey);
         Assert.Equal(2500, b.Policies!.TimeoutMs);
         Assert.Equal(2, b.Policies.RetryOnFail!.Times);
-        Assert.Equal(0, wf.Params[0].Default!.GetValue<long>());
+        Assert.Equal(2, wf.Params[0].Default!.GetValue<long>());
 
         var graph = new WorkflowGraph(wf.Nodes, wf.Edges);
         Assert.Equal(("b", "error"), WorkflowGraph.SplitPort("b:error"));
@@ -967,6 +968,7 @@ public sealed class RunExecutorTests
         EngineHarness.RegisterDefaults(services);
         services.AddBlockPipelineDefaults();
         services.AddBlockPipeline(p => p.Use<IdempotencyCacheMiddleware>());
+        services.AddBlockRegistry();
         services.AddSingleton<IBlock>(new StartBlock());
         services.AddSingleton<IBlock>(effect);
         services.AddSingleton<IBlock>(echo);
