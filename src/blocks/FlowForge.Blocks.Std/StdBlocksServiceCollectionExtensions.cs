@@ -105,6 +105,24 @@ public static class StdBlocksServiceCollectionExtensions
         services.AddBlock<SmbCopyBlock>();
         services.AddBlock<TcpSocketBlock>();
         services.AddBlock<WakeOnLanBlock>();
+        services.AddBlock<RabbitPublishBlock>();
+        services.AddBlock<RabbitConsumeBlock>();
+        services.AddBlock<KafkaProduceBlock>();
+        services.AddBlock<KafkaConsumeBlock>();
+        services.AddBlock<MqttPublishBlock>();
+        services.AddBlock<MqttSubscribeBlock>();
+        services.AddBlock<RedisCacheBlock>();
+        services.AddBlock<MongoQueryBlock>();
+        var brokers = new Dictionary<string, IMqBroker>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["memory"] = new InMemoryMqBroker(),
+            ["rabbit"] = new RabbitMqBroker("localhost", 5672, "guest", "guest"),   // dev; прод-хост переопределяет
+            ["kafka"] = new KafkaMqBroker("localhost:9092"),   // dev
+            ["mqtt"] = new MqttMqBroker("localhost", 1883),   // dev
+        };
+        services.TryAddSingleton<IMqBrokerRouter>(new DefaultMqBrokerRouter(brokers));
+        services.TryAddSingleton<IKeyValueCache, InMemoryKeyValueCache>();   // Redis-хост: RedisKeyValueCache
+        services.TryAddSingleton<IDocumentStore, InMemoryDocumentStore>();   // Mongo-хост: MongoDocumentStore
         services.TryAddSingleton<IFtpTransfer, FluentFtpTransfer>();
         services.TryAddSingleton<ISftpTransfer, SshNetSftpTransfer>();
         services.TryAddSingleton<ISmbTransfer, UncSmbTransfer>();
