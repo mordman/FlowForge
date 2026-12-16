@@ -8,7 +8,7 @@
 | Срез | Состав | Статус |
 |---|---|---|
 | **M2.1a** | **DB-ядро (15)**: StoredProc (CALL/EXEC по диалекту), DeleteRows (батчинг + dry-run + confirmAll-guard), TableTruncate (confirm-guard, сброс sequence), TableExists (ветвление), DbHealthCheck, ConnectionTest (ok=false без исключения), SchemaIntrospect (pragma/information_schema → единая модель), ExplainPlan (EXPLAIN QUERY PLAN/EXPLAIN), IndexMaintenance (reindex/analyze), CdcRead (монотонный курсор + батч + мета-item со следующим курсором), AdvisoryLock (pg_advisory_lock / sqlite BEGIN IMMEDIATE-эмуляция), DeadlockRetry (экспоненциальный повтор при deadlock-сигнатурах), SequenceNext (nextval / атомарная таблица-эмуляция `_ff_sequences`), JsonbQuery (json_extract / #>>), FullTextSearch (tsquery / LIKE-фолбэк с пометкой method). Диалект-диспетчер `DbDialect` (postgres/sqlite/mssql), квотирование идентификаторов | ✅ |
-| M2.1b | DB-данные (11): BulkCopy, BulkExport, CopyTable, SyncTables, DbMigration, BackupDatabase, RestoreDatabase, LookupCache, RedisCache, MongoQuery | ⬜ |
+| **M2.1b** | **DB-данные (8)**: BulkCopy (батч-INSERT только параметрами), BulkExport (SELECT→CSV в хранилище), CopyTable (where+truncateTarget), SyncTables **SCD1** (diff/upsert/deleteMissing), DbMigration (.sql из хранилища + журнал schema_migrations + dry-run, транзакция на скрипт), BackupDatabase (SQL-дамп схемы+данных; pg_dump — M2.x), RestoreDatabase (destructive guard confirm), LookupCache (аннотация items справочником, defaultValue). RedisCache/MongoQuery → M2.2 (инфраструктура) | ✅ |
 | M2.2 | NET/MQ-группы (WebSocket, RabbitMQ) + SND/RCV-остатки | ⬜ |
 | M2.3 | OAuth2-брокер + AUN/AUZ | ⬜ |
 | M2.4 | Формы/согласования + чат-триггер | ⬜ |
