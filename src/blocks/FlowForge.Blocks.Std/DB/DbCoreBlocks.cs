@@ -32,8 +32,8 @@ public sealed class StoredProcBlock : IBlock
             ?? throw new InvalidOperationException("DB.StoredProc: config.procedure обязателен");
         var dialect = DbDialectExtensions.DialectOf(provider);
 
-        await using var connection = await DbBlockSupport.OpenConnectionAsync(ctx, TypeId, provider, credentialRef, ct);
-        await using var command = connection.CreateCommand();
+        await using var lease = await DbBlockSupport.OpenConnectionAsync(ctx, TypeId, provider, credentialRef, ct);
+        await using var command = lease.CreateCommand();
         command.CommandTimeout = DbBlockSupport.TimeoutSeconds(ctx);
         var parameterNames = ctx.Config["parameters"] as JsonObject;
         DbBlockSupport.ApplyParameters(ctx, command, parameterNames);
@@ -105,11 +105,11 @@ public sealed class DeleteRowsBlock : IBlock
         var quotedTable = dialect.QuoteIdentifier(table);
         var filter = string.IsNullOrWhiteSpace(where) ? "" : " WHERE " + where;
 
-        await using var connection = await DbBlockSupport.OpenConnectionAsync(ctx, TypeId, provider, credentialRef, ct);
+        await using var lease = await DbBlockSupport.OpenConnectionAsync(ctx, TypeId, provider, credentialRef, ct);
 
         if (dryRun)
         {
-            await using var count = connection.CreateCommand();
+            await using var count = lease.CreateCommand();
             count.CommandTimeout = DbBlockSupport.TimeoutSeconds(ctx);
             count.CommandText = "SELECT COUNT(*) FROM " + quotedTable + filter;
             DbBlockSupport.ApplyParameters(ctx, count, ctx.Config["parameters"] as JsonObject);
@@ -124,7 +124,7 @@ public sealed class DeleteRowsBlock : IBlock
         while (true)
         {
             ct.ThrowIfCancellationRequested();
-            await using var command = connection.CreateCommand();
+            await using var command = lease.CreateCommand();
             command.CommandTimeout = DbBlockSupport.TimeoutSeconds(ctx);
             DbBlockSupport.ApplyParameters(ctx, command, ctx.Config["parameters"] as JsonObject);
             // батчинг: чанк по rowid/первичному ключу через подзапрос LIMIT
@@ -180,16 +180,16 @@ public sealed class TableTruncateBlock : IBlock
 
         var dialect = DbDialectExtensions.DialectOf(provider);
         var quoted = dialect.QuoteIdentifier(table);
-        await using var connection = await DbBlockSupport.OpenConnectionAsync(ctx, TypeId, provider, credentialRef, ct);
+        await using var lease = await DbBlockSupport.OpenConnectionAsync(ctx, TypeId, provider, credentialRef, ct);
 
         long rowsBefore = 0;
-        await using (var count = connection.CreateCommand())
+        await using (var count = lease.CreateCommand())
         {
             count.CommandText = "SELECT COUNT(*) FROM " + quoted;
             rowsBefore = Convert.ToInt64(await count.ExecuteScalarAsync(ct));
         }
 
-        await using var command = connection.CreateCommand();
+        await using var command = lease.CreateCommand();
         command.CommandTimeout = DbBlockSupport.TimeoutSeconds(ctx);
         command.CommandText = dialect switch
         {
@@ -201,7 +201,7 @@ public sealed class TableTruncateBlock : IBlock
         if (dialect == DbDialect.Sqlite)
         {
             // сброс автоинкремента (sqlite_sequence), если таблица его использует
-            await using var reset = connection.CreateCommand();
+            await using var reset = lease.CreateCommand();
             reset.CommandText = "DELETE FROM sqlite_sequence WHERE name = @table";
             var parameter = reset.CreateParameter();
             parameter.ParameterName = "@table";
@@ -250,8 +250,8 @@ public sealed class TableExistsBlock : IBlock
         var table = ctx.Config.Get<string>("table")
             ?? throw new InvalidOperationException("DB.TableExists: config.table обязателен");
 
-        await using var connection = await DbBlockSupport.OpenConnectionAsync(ctx, TypeId, provider, credentialRef, ct);
-        await using var command = connection.CreateCommand();
+        await using var lease = await DbBlockSupport.OpenConnectionAsync(ctx, TypeId, provider, credentialRef, ct);
+        await using var command = lease.CreateCommand();
         command.CommandTimeout = DbBlockSupport.TimeoutSeconds(ctx);
         command.CommandText = DbDialectExtensions.DialectOf(provider).TablesExistsSql(table);
         var parameter = command.CreateParameter();
@@ -290,8 +290,8 @@ public sealed class DbHealthCheckBlock : IBlock
     {
         var (provider, credentialRef) = DbBlockSupport.ResolveConnection(ctx, TypeId);
         var started = DateTimeOffset.UtcNow;
-        await using var connection = await DbBlockSupport.OpenConnectionAsync(ctx, TypeId, provider, credentialRef, ct);
-        await using var command = connection.CreateCommand();
+        await using var lease = await DbBlockSupport.OpenConnectionAsync(ctx, TypeId, provider, credentialRef, ct);
+        await using var command = lease.CreateCommand();
         command.CommandTimeout = DbBlockSupport.TimeoutSeconds(ctx);
         command.CommandText = "SELECT 1";
         await command.ExecuteScalarAsync(ct);
@@ -334,8 +334,8 @@ public sealed class ConnectionTestBlock : IBlock
         var started = DateTimeOffset.UtcNow;
         try
         {
-            await using var connection = await DbBlockSupport.OpenConnectionAsync(ctx, TypeId, provider, credentialRef, ct);
-            await using var command = connection.CreateCommand();
+            await using var lease = await DbBlockSupport.OpenConnectionAsync(ctx, TypeId, provider, credentialRef, ct);
+            await using var command = lease.CreateCommand();
             command.CommandText = "SELECT 1";
             await command.ExecuteScalarAsync(ct);
             return new BlockResult(new Dictionary<string, List<Item>>

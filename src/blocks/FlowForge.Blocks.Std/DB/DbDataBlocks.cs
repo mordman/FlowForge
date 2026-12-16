@@ -47,14 +47,14 @@ public sealed class BulkCopyBlock : IBlock
             .Select(c => c?.ToString() ?? "").Where(c => c.Length > 0).ToList();
         columns ??= [.. items[0].Json.Select(kv => kv.Key)];
 
-        await using var connection = await DbBlockSupport.OpenConnectionAsync(ctx, TypeId, provider, credentialRef, ct);
+        await using var lease = await DbBlockSupport.OpenConnectionAsync(ctx, TypeId, provider, credentialRef, ct);
         var quotedColumns = string.Join(", ", columns.Select(c => dialect.QuoteIdentifier(c)));
         var inserted = 0;
         for (var offset = 0; offset < items.Count; offset += batchSize)
         {
             ct.ThrowIfCancellationRequested();
             var batch = items.Skip(offset).Take(batchSize).ToList();
-            await using var command = connection.CreateCommand();
+            await using var command = lease.CreateCommand();
             command.CommandTimeout = DbBlockSupport.TimeoutSeconds(ctx);
             var values = new StringBuilder();
             for (var row = 0; row < batch.Count; row++)
@@ -128,8 +128,8 @@ public sealed class BulkExportBlock(IFileStorage files) : IBlock
         var ectx = ExpressionBridge.Context(ctx, ctx.Input.Items.FirstOrDefault());
         var path = engine.Interpolate(pathTemplate, ectx);
 
-        await using var connection = await DbBlockSupport.OpenConnectionAsync(ctx, TypeId, provider, credentialRef, ct);
-        await using var command = connection.CreateCommand();
+        await using var lease = await DbBlockSupport.OpenConnectionAsync(ctx, TypeId, provider, credentialRef, ct);
+        await using var command = lease.CreateCommand();
         command.CommandTimeout = DbBlockSupport.TimeoutSeconds(ctx);
         command.CommandText = query;
         DbBlockSupport.ApplyParameters(ctx, command, ctx.Config["parameters"] as JsonObject);
@@ -197,13 +197,13 @@ public sealed class CopyTableBlock : IBlock
         var where = ctx.Config.Get<string>("where");
         var dialect = DbDialectExtensions.DialectOf(provider);
 
-        await using var connection = await DbBlockSupport.OpenConnectionAsync(ctx, TypeId, provider, credentialRef, ct);
-        await using var command = connection.CreateCommand();
+        await using var lease = await DbBlockSupport.OpenConnectionAsync(ctx, TypeId, provider, credentialRef, ct);
+        await using var command = lease.CreateCommand();
         command.CommandTimeout = DbBlockSupport.TimeoutSeconds(ctx);
 
         if (ctx.Config.Get<bool?>("truncateTarget") == true)
         {
-            await using var wipe = connection.CreateCommand();
+            await using var wipe = lease.CreateCommand();
             wipe.CommandText = dialect == DbDialect.Sqlite
                 ? "DELETE FROM " + dialect.QuoteIdentifier(target)
                 : "TRUNCATE TABLE " + dialect.QuoteIdentifier(target);
@@ -261,9 +261,9 @@ public sealed class SyncTablesBlock : IBlock
         var dialect = DbDialectExtensions.DialectOf(provider);
         var quotedKey = dialect.QuoteIdentifier(keyField);
 
-        await using var connection = await DbBlockSupport.OpenConnectionAsync(ctx, TypeId, provider, credentialRef, ct);
-        var sourceRows = await ReadAllAsync(connection, dialect.QuoteIdentifier(source), ct);
-        var targetRows = await ReadAllAsync(connection, dialect.QuoteIdentifier(target), ct);
+        await using var lease = await DbBlockSupport.OpenConnectionAsync(ctx, TypeId, provider, credentialRef, ct);
+        var sourceRows = await ReadAllAsync(lease, dialect.QuoteIdentifier(source), ct);
+        var targetRows = await ReadAllAsync(lease, dialect.QuoteIdentifier(target), ct);
 
         var sourceByKey = sourceRows.ToDictionary(
             r => KeyOf(r, keyField), r => r, StringComparer.Ordinal);
@@ -278,7 +278,7 @@ public sealed class SyncTablesBlock : IBlock
 
         foreach (var (key, row) in sourceByKey)
         {
-            await using var command = connection.CreateCommand();
+            await using var command = lease.CreateCommand();
             command.CommandTimeout = DbBlockSupport.TimeoutSeconds(ctx);
             if (!targetByKey.ContainsKey(key))
             {
@@ -314,7 +314,7 @@ public sealed class SyncTablesBlock : IBlock
         {
             foreach (var key in targetByKey.Keys.Where(k => !sourceByKey.ContainsKey(k)).ToList())
             {
-                await using var command = connection.CreateCommand();
+                await using var command = lease.CreateCommand();
                 command.CommandText = $"DELETE FROM {dialect.QuoteIdentifier(target)} WHERE {quotedKey} = @key";
                 var keyParameter = command.CreateParameter();
                 keyParameter.ParameterName = "@key";
@@ -347,10 +347,10 @@ public sealed class SyncTablesBlock : IBlock
         }
     }
 
-    private static async Task<List<JsonObject>> ReadAllAsync(DbConnection connection, string table, CancellationToken ct)
+    private static async Task<List<JsonObject>> ReadAllAsync(DbBlockSupport.DbLease lease, string table, CancellationToken ct)
     {
         var rows = new List<JsonObject>();
-        await using var command = connection.CreateCommand();
+        await using var command = lease.CreateCommand();
         command.CommandText = "SELECT * FROM " + table;
         await using var reader = await command.ExecuteReaderAsync(ct);
         while (await reader.ReadAsync(ct))
@@ -409,9 +409,9 @@ public sealed class DbMigrationBlock(IFileStorage files) : IBlock
                 ["main"] = [new Item(new JsonObject { ["pending"] = 0, ["dryRun"] = dryRun })],
             });
 
-        await using var connection = await DbBlockSupport.OpenConnectionAsync(ctx, TypeId, provider, credentialRef, ct);
+        await using var lease = await DbBlockSupport.OpenConnectionAsync(ctx, TypeId, provider, credentialRef, ct);
 
-        await using (var journal = connection.CreateCommand())
+        await using (var journal = lease.CreateCommand())
         {
             journal.CommandText = $"CREATE TABLE IF NOT EXISTS {dialect.QuoteIdentifier(JournalTable)} "
                 + "(name TEXT PRIMARY KEY, applied_at TEXT NOT NULL)";
@@ -419,7 +419,7 @@ public sealed class DbMigrationBlock(IFileStorage files) : IBlock
         }
 
         var applied = new HashSet<string>(StringComparer.Ordinal);
-        await using (var list = connection.CreateCommand())
+        await using (var list = lease.CreateCommand())
         {
             list.CommandText = $"SELECT name FROM {dialect.QuoteIdentifier(JournalTable)}";
             await using var reader = await list.ExecuteReaderAsync(ct);
@@ -445,14 +445,14 @@ public sealed class DbMigrationBlock(IFileStorage files) : IBlock
             using var text = new StreamReader(read);
             var sql = await text.ReadToEndAsync(ct);
 
-            await using var transaction = await connection.BeginTransactionAsync(ct);
-            await using var apply = connection.CreateCommand();
-            apply.Transaction = (DbTransaction)transaction;
+            await using var transaction = await lease.BeginTransactionAsync(ct);
+            await using var apply = lease.CreateCommand();
+            apply.Transaction = transaction.Transaction;
             apply.CommandTimeout = DbBlockSupport.TimeoutSeconds(ctx);
             apply.CommandText = sql;
             await apply.ExecuteNonQueryAsync(ct);
-            await using var record = connection.CreateCommand();
-            record.Transaction = (DbTransaction)transaction;
+            await using var record = lease.CreateCommand();
+            record.Transaction = transaction.Transaction;
             record.CommandText = $"INSERT INTO {dialect.QuoteIdentifier(JournalTable)} (name, applied_at) "
                 + "VALUES (@name, @at)";
             var nameParameter = record.CreateParameter();
@@ -506,10 +506,10 @@ public sealed class BackupDatabaseBlock(IFileStorage files) : IBlock
         var ectx = ExpressionBridge.Context(ctx, ctx.Input.Items.FirstOrDefault());
         var path = engine.Interpolate(pathTemplate, ectx);
 
-        await using var connection = await DbBlockSupport.OpenConnectionAsync(ctx, TypeId, provider, credentialRef, ct);
+        await using var lease = await DbBlockSupport.OpenConnectionAsync(ctx, TypeId, provider, credentialRef, ct);
         var dump = new StringBuilder();
         var tables = new List<string>();
-        await using (var names = connection.CreateCommand())
+        await using (var names = lease.CreateCommand())
         {
             names.CommandText = "SELECT name, sql FROM sqlite_master "
                 + "WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT IN ('schema_migrations') "
@@ -525,7 +525,7 @@ public sealed class BackupDatabaseBlock(IFileStorage files) : IBlock
         long rows = 0;
         foreach (var table in tables)
         {
-            await using var select = connection.CreateCommand();
+            await using var select = lease.CreateCommand();
             select.CommandText = $"SELECT * FROM {dialect.QuoteIdentifier(table)}";
             await using var reader = await select.ExecuteReaderAsync(ct);
             while (await reader.ReadAsync(ct))
@@ -597,11 +597,11 @@ public sealed class RestoreDatabaseBlock(IFileStorage files) : IBlock
         using var reader = new StreamReader(stream);
         var dump = await reader.ReadToEndAsync(ct);
 
-        await using var connection = await DbBlockSupport.OpenConnectionAsync(ctx, TypeId, provider, credentialRef, ct);
+        await using var lease = await DbBlockSupport.OpenConnectionAsync(ctx, TypeId, provider, credentialRef, ct);
 
         // очистка существующих пользовательских таблиц (дамп содержит CREATE TABLE без IF NOT EXISTS)
         var tables = new List<string>();
-        await using (var names = connection.CreateCommand())
+        await using (var names = lease.CreateCommand())
         {
             names.CommandText = "SELECT name FROM sqlite_master WHERE type='table' "
                 + "AND name NOT LIKE 'sqlite_%' AND name NOT IN ('schema_migrations') ORDER BY name";
@@ -610,11 +610,11 @@ public sealed class RestoreDatabaseBlock(IFileStorage files) : IBlock
                 tables.Add(existing.GetString(0));
         }
 
-        await using var transaction = await connection.BeginTransactionAsync(ct);
+        await using var transaction = await lease.BeginTransactionAsync(ct);
         foreach (var table in tables)
         {
-            await using var drop = connection.CreateCommand();
-            drop.Transaction = (DbTransaction)transaction;
+            await using var drop = lease.CreateCommand();
+            drop.Transaction = transaction.Transaction;
             drop.CommandText = "DROP TABLE " + dialect.QuoteIdentifier(table);
             await drop.ExecuteNonQueryAsync(ct);
         }
@@ -624,8 +624,8 @@ public sealed class RestoreDatabaseBlock(IFileStorage files) : IBlock
                      .Select(s => s.Trim())
                      .Where(s => s.Length > 0 && !s.StartsWith("--")))
         {
-            await using var apply = connection.CreateCommand();
-            apply.Transaction = (DbTransaction)transaction;
+            await using var apply = lease.CreateCommand();
+            apply.Transaction = transaction.Transaction;
             apply.CommandTimeout = DbBlockSupport.TimeoutSeconds(ctx);
             apply.CommandText = statement;
             await apply.ExecuteNonQueryAsync(ct);
@@ -678,9 +678,9 @@ public sealed class LookupCacheBlock : IBlock
         var outputField = ctx.Config.Get<string>("outputField") ?? valueField;
         var dialect = DbDialectExtensions.DialectOf(provider);
 
-        await using var connection = await DbBlockSupport.OpenConnectionAsync(ctx, TypeId, provider, credentialRef, ct);
+        await using var lease = await DbBlockSupport.OpenConnectionAsync(ctx, TypeId, provider, credentialRef, ct);
         var lookup = new Dictionary<string, JsonNode?>(StringComparer.Ordinal);
-        await using (var command = connection.CreateCommand())
+        await using (var command = lease.CreateCommand())
         {
             command.CommandTimeout = DbBlockSupport.TimeoutSeconds(ctx);
             command.CommandText = $"SELECT {dialect.QuoteIdentifier(keyField)}, {dialect.QuoteIdentifier(valueField)} "

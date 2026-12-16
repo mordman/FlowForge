@@ -51,8 +51,8 @@ public sealed class JsonbQueryBlock : IBlock
             _ => throw new NotSupportedException($"DB.JsonbQuery: провайдер {provider} не поддерживается"),
         };
 
-        await using var connection = await DbBlockSupport.OpenConnectionAsync(ctx, TypeId, provider, credentialRef, ct);
-        await using var command = connection.CreateCommand();
+        await using var lease = await DbBlockSupport.OpenConnectionAsync(ctx, TypeId, provider, credentialRef, ct);
+        await using var command = lease.CreateCommand();
         command.CommandTimeout = DbBlockSupport.TimeoutSeconds(ctx);
         command.CommandText = $"SELECT {extraction} AS value FROM {dialect.QuoteIdentifier(table)}"
             + (string.IsNullOrWhiteSpace(where) ? "" : " WHERE " + where)
@@ -108,8 +108,8 @@ public sealed class FullTextSearchBlock : IBlock
         var maxRows = Math.Max(1, ctx.Config.Get<int?>("maxRows") ?? 100);
         var dialect = DbDialectExtensions.DialectOf(provider);
 
-        await using var connection = await DbBlockSupport.OpenConnectionAsync(ctx, TypeId, provider, credentialRef, ct);
-        await using var command = connection.CreateCommand();
+        await using var lease = await DbBlockSupport.OpenConnectionAsync(ctx, TypeId, provider, credentialRef, ct);
+        await using var command = lease.CreateCommand();
         command.CommandTimeout = DbBlockSupport.TimeoutSeconds(ctx);
         string method;
         if (dialect == DbDialect.Postgres)

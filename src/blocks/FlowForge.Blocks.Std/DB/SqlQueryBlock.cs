@@ -32,8 +32,8 @@ public sealed class SqlQueryBlock : IBlock
             ?? throw new InvalidOperationException("DB.SqlQuery: config.query обязателен");
         var maxRows = ctx.Config.Get<int?>("maxRows") ?? 1_000;
 
-        await using var connection = await DbBlockSupport.OpenConnectionAsync(ctx, TypeId, provider, credentialRef, ct);
-        await using var command = connection.CreateCommand();
+        await using var lease = await DbBlockSupport.OpenConnectionAsync(ctx, TypeId, provider, credentialRef, ct);
+        await using var command = lease.CreateCommand();
         command.CommandText = query;
         command.CommandTimeout = DbBlockSupport.TimeoutSeconds(ctx);
         DbBlockSupport.ApplyParameters(ctx, command, ctx.Config["parameters"] as JsonObject);
