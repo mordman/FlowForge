@@ -42,6 +42,7 @@ public static class StdBlocksServiceCollectionExtensions
         services.AddBlock<JavaScriptBlock>();
         services.AddBlock<ExpressionBlock>();
         services.AddBlock<LogBlock>();
+        services.AddBlock<AuditEventBlock>();
 
         // FS (5) + ZIP (2) — требуется IFileStorage
         services.AddBlock<ReadFileBlock>();

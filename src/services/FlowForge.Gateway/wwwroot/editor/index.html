@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FlowForge — редактор сценариев (MVP)</title>
+<style>
+  :root { --bg:#0f172a; --panel:#1e293b; --edge:#334155; --text:#e2e8f0; --accent:#38bdf8; --ok:#34d399; --err:#f87171; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:14px/1.4 system-ui,sans-serif; background:var(--bg); color:var(--text); display:flex; height:100vh; }
+  #toolbox { width:250px; background:var(--panel); border-right:1px solid var(--edge); overflow-y:auto; padding:10px; }
+  #toolbox h3 { margin:4px 0 6px; font-size:12px; text-transform:uppercase; letter-spacing:.08em; color:#94a3b8; }
+  .group { margin-bottom:10px; }
+  .block-item { padding:6px 8px; margin:3px 0; border:1px solid var(--edge); border-radius:6px; cursor:grab; font-size:12px; background:#0f172a; }
+  .block-item:hover { border-color: var(--accent); }
+  #main { flex:1; display:flex; flex-direction:column; }
+  #toolbar { display:flex; gap:8px; padding:8px; background:var(--panel); border-bottom:1px solid var(--edge); flex-wrap:wrap; }
+  button { background:#0f172a; color:var(--text); border:1px solid var(--edge); border-radius:6px; padding:6px 12px; cursor:pointer; }
+  button.primary { background:var(--accent); color:#0f172a; border-color:var(--accent); font-weight:600; }
+  button:hover { filter:brightness(1.15); }
+  input, textarea { background:#0f172a; color:var(--text); border:1px solid var(--edge); border-radius:6px; padding:5px 8px; font:12px/1.4 ui-monospace,monospace; }
+  #canvasWrap { flex:1; position:relative; overflow:auto; }
+  #canvas { position:absolute; min-width:2000px; min-height:1400px; background:
+    radial-gradient(circle, #1e293b 1px, transparent 1px) 0 0/24px 24px; }
+  .node { position:absolute; width:150px; padding:8px; border:1px solid var(--edge); border-radius:8px; background:var(--panel); cursor:move; user-select:none; }
+  .node .type { font-size:10px; color:#94a3b8; word-break:break-all; }
+  .node .title { font-weight:600; font-size:12px; margin-bottom:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .node.selected { border-color: var(--accent); box-shadow:0 0 0 2px rgba(56,189,248,.3); }
+  .node .port { position:absolute; width:10px; height:10px; background:var(--accent); border-radius:50%; bottom:-5px; left:50%; transform:translateX(-50%); cursor:crosshair; }
+  #inspector { width:320px; background:var(--panel); border-left:1px solid var(--edge); padding:10px; overflow-y:auto; }
+  #inspector label { display:block; font-size:11px; color:#94a3b8; margin:8px 0 2px; }
+  #nodeConfig { width:100%; height:220px; resize:vertical; }
+  #status { margin-top:10px; padding:8px; border-radius:6px; background:#0f172a; font:11px/1.5 ui-monospace,monospace; white-space:pre-wrap; max-height:280px; overflow-y:auto; }
+  .badge { font-size:10px; padding:1px 6px; border-radius:8px; }
+  .badge.ok { background:var(--ok); color:#0f172a; }
+  .badge.err { background:var(--err); color:#0f172a; }
+  .badge.run { background:var(--accent); color:#0f172a; }
+</style>
+</head>
+<body>
+<div id="toolbox"><h3>Блоки</h3><div id="groups"></div></div>
+<div id="main">
+  <div id="toolbar">
+    <input id="wfId" placeholder="id сценария" style="width:120px">
+    <input id="wfName" placeholder="Название" style="width:180px">
+    <button id="btnNew">Новый</button>
+    <button id="btnImport">Импорт DSL</button>
+    <button id="btnSave" class="primary">Сохранить</button>
+    <button id="btnRun" class="primary">Запустить</button>
+    <span id="hint" style="align-self:center;color:#94a3b8;font-size:11px">
+      перетащите блок на канвас; соединение: клик по порту → клик по узлу
+    </span>
+  </div>
+  <div id="canvasWrap"><div id="canvas"></div></div>
+</div>
+<div id="inspector">
+  <h3 style="margin:2px 0">Инспектор</h3>
+  <label>Узел</label><input id="nodeId" readonly>
+  <label>Заголовок</label><input id="nodeTitle" style="width:100%">
+  <label>Конфигурация (JSON)</label><textarea id="nodeConfig"></textarea>
+  <button id="btnDelete">Удалить узел</button>
+  <div id="status">…</div>
+</div>
+<script>
+'use strict';
+const $ = (id) => document.getElementById(id);
+const state = { nodes: [], edges: [], next: 1, selected: null, pendingLink: null, layout: [] };
+
+async function loadCatalog() {
+  const blocks = await (await fetch('/api/v1/blocks')).json();
+  const groups = {};
+  for (const b of blocks) (groups[b.category] ??= []).push(b);
+  const box = $('groups'); box.innerHTML = '';
+  for (const [cat, list] of Object.entries(groups).sort()) {
+    const g = document.createElement('div'); g.className = 'group';
+    g.innerHTML = `<h3>${cat} (${list.length})</h3>`;
+    for (const b of list) {
+      const el = document.createElement('div');
+      el.className = 'block-item'; el.draggable = true;
+      el.textContent = b.typeId.replace(cat + '.', '');
+      el.title = b.typeId;
+      el.ondragstart = (e) => e.dataTransfer.setData('text/plain', b.typeId);
+      g.appendChild(el);
+    }
+    box.appendChild(g);
+  }
+}
+
+$('canvas').ondragover = (e) => e.preventDefault();
+$('canvas').ondrop = (e) => {
+  e.preventDefault();
+  const type = e.dataTransfer.getData('text/plain');
+  if (!type) return;
+  addNode(type, e.offsetX, e.offsetY);
+};
+
+function addNode(type, x, y) {
+  const id = 'n' + (state.next++);
+  state.nodes.push({ id, type, version: '1.0.0', title: type.split('.').pop(), x: Math.max(0, x - 75), y: Math.max(0, y - 20), config: {} });
+  render();
+  select(id);
+}
+
+function render() {
+  const svgNS = 'http://www.w3.org/2000/svg';
+  let svg = $('edgesSvg');
+  if (!svg) { svg = document.createElementNS(svgNS, 'svg'); svg.id = 'edgesSvg'; svg.setAttribute('style','position:absolute;inset:0;pointer-events:none;overflow:visible'); $('canvas').prepend(svg); }
+  svg.innerHTML = '';
+  const center = (n) => ({ x: n.x + 75, y: n.y + 20 });
+  for (const e of state.edges) {
+    const from = state.nodes.find(n => n.id === e.from), to = state.nodes.find(n => n.id === e.to);
+    if (!from || !to) continue;
+    const a = center(from), b = center(to);
+    const path = document.createElementNS(svgNS, 'path');
+    const mid = (a.y + b.y) / 2;
+    path.setAttribute('d', `M${a.x} ${a.y + 24} C ${a.x} ${mid}, ${b.x} ${mid}, ${b.x} ${b.y - 6}`);
+    path.setAttribute('stroke', 'var(--accent)'); path.setAttribute('fill', 'none'); path.setAttribute('stroke-width', '2');
+    svg.appendChild(path);
+  }
+  document.querySelectorAll('.node').forEach(el => el.remove());
+  for (const n of state.nodes) {
+    const el = document.createElement('div');
+    el.className = 'node' + (state.selected === n.id ? ' selected' : '');
+    el.style.left = n.x + 'px'; el.style.top = n.y + 'px'; el.dataset.id = n.id;
+    el.innerHTML = `<div class="title">${esc(n.title)}</div><div class="type">${n.type}</div><div class="port" title="начать связь"></div><span class="badge" id="b-${n.id}" hidden></span>`;
+    el.onclick = (ev) => { if (state.pendingLink) { completeLink(n.id); } else select(n.id); ev.stopPropagation(); };
+    el.querySelector('.port').onclick = (ev) => {
+      if (!state.pendingLink) { state.pendingLink = n.id; log('связь от ' + n.id + ': кликните узел-приёмник'); }
+      ev.stopPropagation();
+    };
+    dragify(el, n);
+    $('canvas').appendChild(el);
+  }
+}
+
+function dragify(el, node) {
+  el.onmousedown = (e) => {
+    const sx = e.clientX - node.x, sy = e.clientY - node.y;
+    const move = (ev) => { node.x = ev.clientX - sx; node.y = ev.clientY - sy; el.style.left = node.x + 'px'; el.style.top = node.y + 'px'; render(); };
+    const up = () => { document.removeEventListener('mousemove', move); document.removeEventListener('mouseup', up); };
+    document.addEventListener('mousemove', move); document.addEventListener('mouseup', up);
+  };
+}
+
+function select(id) {
+  state.selected = id;
+  const n = state.nodes.find(x => x.id === id);
+  if (!n) return;
+  $('nodeId').value = n.id;
+  $('nodeTitle').value = n.title;
+  $('nodeConfig').value = JSON.stringify(n.config, null, 2);
+  render();
+}
+
+function completeLink(toId) {
+  const from = state.pendingLink;
+  state.pendingLink = null;
+  if (from === toId) return;
+  if (!state.edges.some(e => e.from === from && e.to === toId))
+    state.edges.push({ from, to });
+  render();
+}
+
+$('nodeTitle').oninput = () => updateNode('title', $('nodeTitle').value);
+$('nodeConfig').onchange = () => {
+  try { updateNode('config', JSON.parse($('nodeConfig').value)); log('конфиг применён'); }
+  catch (e) { log('config не JSON: ' + e.message); }
+};
+function updateNode(field, value) {
+  const n = state.nodes.find(x => x.id === state.selected);
+  if (n) { n[field] = value; render(); }
+}
+$('btnDelete').onclick = () => {
+  state.nodes = state.nodes.filter(n => n.id !== state.selected);
+  state.edges = state.edges.filter(e => e.from !== state.selected && e.to !== state.selected);
+  state.selected = null; render(); log('узел удалён');
+};
+
+function toDsl() {
+  const id = $('wfId').value.trim() || ('wf-' + Date.now().toString(36));
+  return {
+    schemaVersion: '1.0',
+    metadata: { id, name: $('wfName').value.trim() || id, version: '1.0.0' },
+    graph: {
+      nodes: state.nodes.map(n => ({ id: n.id, type: n.type, version: n.version, title: n.title, x: n.x, y: n.y, config: n.config })),
+      edges: state.edges.map(e => ({ from: e.from, to: e.to })),
+    },
+  };
+}
+
+function fromDsl(dsl) {
+  $('wfId').value = dsl.metadata?.id ?? '';
+  $('wfName').value = dsl.metadata?.name ?? '';
+  state.nodes = dsl.graph?.nodes?.map(n => ({
+    id: n.id, type: n.type, version: n.version ?? '1.0.0',
+    title: n.title ?? n.id, x: n.x ?? 40, y: n.y ?? 40, config: n.config ?? {},
+  })) ?? [];
+  state.edges = dsl.graph?.edges?.map(e => ({ from: e.from, to: e.to })) ?? [];
+  state.next = state.nodes.length + 1;
+  state.selected = null;
+  render();
+}
+
+$('btnNew').onclick = () => { state.nodes = []; state.edges = []; state.next = 1; render(); log('новый сценарий'); };
+$('btnImport').onclick = async () => {
+  const text = prompt('Вставьте DSL JSON:');
+  if (!text) return;
+  try { fromDsl(JSON.parse(text)); log('импортировано узлов: ' + state.nodes.length); }
+  catch (e) { log('ошибка импорта: ' + e.message); }
+};
+$('btnSave').onclick = async () => {
+  const dsl = toDsl();
+  const exists = await fetch('/api/v1/workflows/' + dsl.metadata.id).then(r => r.ok).catch(() => false);
+  const response = await fetch('/api/v1/workflows' + (exists ? '/' + dsl.metadata.id : ''), {
+    method: exists ? 'PUT' : 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(dsl),
+  });
+  log((exists ? 'PUT ' : 'POST ') + response.status + ' → ' + await response.text());
+};
+$('btnRun').onclick = async () => {
+  const dsl = toDsl();
+  await $('btnSave').onclick();
+  const response = await fetch('/api/v1/runs', {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ workflowId: dsl.metadata.id }),
+  });
+  const body = await response.json();
+  log('запуск: ' + JSON.stringify(body));
+  if (body.runId) poll(body.runId);
+};
+
+async function poll(runId) {
+  for (let i = 0; i < 100; i++) {
+    const response = await fetch('/api/v1/runs/' + runId);
+    if (!response.ok) { await sleep(300); continue; }
+    const state = await response.json();
+    for (const n of state.nodes ?? []) {
+      const badge = $('b-' + n.nodeId); if (!badge) continue;
+      badge.hidden = false; badge.textContent = n.status;
+      badge.className = 'badge ' + (n.status === 'Succeeded' ? 'ok' : n.status === 'Failed' ? 'err' : 'run');
+    }
+    if (['Succeeded', 'Failed', 'Cancelled'].includes(state.status)) { log('run ' + runId + ': ' + state.status + (state.error ? '\n' + state.error : '')); return; }
+    await sleep(400);
+  }
+  log('опрос статуса прерван');
+}
+
+function log(msg) { const s = $('status'); s.textContent = new Date().toLocaleTimeString() + ' ' + msg + '\n' + s.textContent; }
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+function esc(s) { return String(s).replace(/[<>&]/g, c => ({'<':'&lt;','>':'&gt;','&':'&amp;'}[c])); }
+
+document.addEventListener('click', (e) => { if (e.target.id === 'canvas') { state.pendingLink = null; state.selected = null; render(); } });
+loadCatalog().then(() => log('каталог блоков загружен'));
+</script>
+</body>
+</html>

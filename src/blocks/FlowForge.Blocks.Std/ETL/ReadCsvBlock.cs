@@ -1,11 +1,17 @@
 using System.Text.Json.Nodes;
+using FlowForge.Expressions;
 
 namespace FlowForge.Blocks.Std;
 
-/// <summary>ETL-01 ReadCsv: CSV-текст → по одному item на строку; автоопределение разделителя (§4.3).</summary>
+/// <summary>ETL-01 ReadCsv: CSV → по одному item на строку; автоопределение разделителя (§4.3).
+/// M1.4: config.path (выражение) читает файл через IFileStorage (root-jail §4.1) — режим эталонных
+/// сценариев; без path — CSV-текст в поле sourceField входного item. Ячейки, похожие на JSON
+/// ([…]/[…]) — парсятся в структуры (диалект CSV+JSON эталона (а)).</summary>
 [Block("ETL.ReadCsv", "1.0.0", Category = "ETL", DisplayName = "ReadCsv (CSV → items)")]
-public sealed class ReadCsvBlock : IBlock
+public sealed class ReadCsvBlock(IFileStorage files) : IBlock
 {
+    private static readonly ExpressionEngine Engine = new();
+
     public string TypeId => "ETL.ReadCsv";
     public string Version => "1.0.0";
 
@@ -13,23 +19,39 @@ public sealed class ReadCsvBlock : IBlock
         {
           "type": "object",
           "properties": {
+            "path": { "type": "string", "title": "Путь к файлу в хранилище (выражение)" },
             "sourceField": { "type": "string", "default": "text", "title": "Поле с CSV-текстом" },
-            "delimiter": { "type": "string", "default": "auto", "title": "Разделитель: auto , ; tab |" },
-            "hasHeader": { "type": "boolean", "default": true, "title": "Первая строка — заголовки" }
+            "hasHeader": { "type": "boolean", "default": true },
+            "delimiter": { "type": "string", "default": "auto", "title": "Разделитель (авто/;/,/\\t/|)" },
+            "encoding": { "type": "string", "default": "utf-8" }
           }
         }
         """));
 
-    public Task<BlockResult> ExecuteAsync(BlockContext ctx, CancellationToken ct)
+    public async Task<BlockResult> ExecuteAsync(BlockContext ctx, CancellationToken ct)
     {
         var sourceField = ctx.Config.Get<string>("sourceField") ?? "text";
         var hasHeader = ctx.Config.Get<bool?>("hasHeader") ?? true;
         var configuredDelimiter = ctx.Config.Get<string>("delimiter") ?? "auto";
 
-        var first = ctx.Input.Items.FirstOrDefault()
-            ?? throw new InvalidOperationException("ETL.ReadCsv: нет входных items (поле '" + sourceField + "')");
-        var text = first.Json[sourceField]?.ToString()
-            ?? throw new InvalidOperationException("ETL.ReadCsv: поле '" + sourceField + "' пусто");
+        string text;
+        var pathTemplate = ctx.Config.Get<string>("path");
+        if (!string.IsNullOrEmpty(pathTemplate))
+        {
+            var ectx = ExpressionBridge.Context(ctx, ctx.Input.Items.FirstOrDefault());
+            var path = Engine.Interpolate(pathTemplate, ectx);
+            await using var stream = await files.ReadAsync(path, ct);
+            using var reader = new StreamReader(stream);
+            text = await reader.ReadToEndAsync(ct);
+        }
+        else
+        {
+            var first = ctx.Input.Items.FirstOrDefault()
+                ?? throw new InvalidOperationException(
+                    $"ETL.ReadCsv: нет входных items (поле '{sourceField}')");
+            text = first.Json[sourceField]?.ToString()
+                ?? throw new InvalidOperationException($"ETL.ReadCsv: поле '{sourceField}' пусто");
+        }
 
         ct.ThrowIfCancellationRequested();
         var rows = Csv.Parse(text, Csv.ResolveDelimiter(configuredDelimiter, FirstLine(text)));
@@ -51,48 +73,44 @@ public sealed class ReadCsvBlock : IBlock
                 ct.ThrowIfCancellationRequested();
                 var obj = new JsonObject { ["row"] = r };
                 var values = new JsonArray();
-                foreach (var cell in rows[r]) values.Add(cell);
+                foreach (var cell in rows[r]) values.Add(ParseCell(cell));
                 obj["values"] = values;
                 items.Add(new Item(obj));
             }
         }
 
-        return Task.FromResult(new BlockResult(new Dictionary<string, List<Item>> { ["main"] = items }));
+        return new BlockResult(new Dictionary<string, List<Item>> { ["main"] = items });
     }
 
     private static string FirstLine(string text)
     {
-        var index = text.IndexOf('\n');
-        return index < 0 ? text : text[..index];
+        var idx = text.IndexOf('\n');
+        return idx < 0 ? text : text[..idx];
     }
 
-    private static List<string> NormalizeHeaders(List<string> headerRow)
+    private static JsonNode? ParseCell(string cell)
     {
-        var headers = new List<string>();
-        var seen = new Dictionary<string, int>();
-        foreach (var raw in headerRow)
+        var trimmed = cell.TrimStart();
+        if (!trimmed.StartsWith('[') && !trimmed.StartsWith('{'))
+            return JsonValue.Create(cell);
+        try
         {
-            var name = string.IsNullOrWhiteSpace(raw) ? "col" + headers.Count : raw.Trim();
-            if (seen.TryGetValue(name, out var count))
-            {
-                count++;
-                seen[name] = count;
-                name = name + "_" + count;
-            }
-            else
-            {
-                seen[name] = 1;
-            }
-            headers.Add(name);
+            return JsonNode.Parse(cell);
         }
-        return headers;
+        catch (System.Text.Json.JsonException)
+        {
+            return JsonValue.Create(cell);   // не JSON — оставляем строкой
+        }
     }
 
-    private static JsonObject RowObject(List<string> headers, List<string> row)
+    internal static JsonObject RowObject(IReadOnlyList<string> headers, IReadOnlyList<string> values)
     {
         var obj = new JsonObject();
-        for (var c = 0; c < headers.Count; c++)
-            obj[headers[c]] = c < row.Count ? row[c] : null;
+        for (var i = 0; i < headers.Count; i++)
+            obj[headers[i]] = i < values.Count ? ParseCell(values[i]) : null;
         return obj;
     }
+
+    internal static IReadOnlyList<string> NormalizeHeaders(IReadOnlyList<string> header)
+        => [.. header.Select(h => h.Trim())];
 }

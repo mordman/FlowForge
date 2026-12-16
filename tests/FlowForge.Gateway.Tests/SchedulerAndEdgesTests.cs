@@ -85,6 +85,7 @@ public sealed class SchedulerAndEdgesTests
         services.AddSingleton<FlowForge.Blocks.IDbProviderFactory, FakePorts>();
         services.AddSingleton<FlowForge.Blocks.IHttpClientFactory, FakePorts>();
         services.AddBlockPipeline(p => { });
+        services.AddBlockPipelineDefaults();   // IAuditSink/DevNull для AuditEventBlock
         services.AddStandardBlocks();
         services.AddFlowForgeStorage();   // IFileStorage (LocalFileStorage, M1.2)
         services.AddBlockRegistry();
