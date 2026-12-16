@@ -226,13 +226,14 @@ public sealed class ExpressionEngine
                     throw new Error("EXPR_ERROR: неизвестный узел '" + name + "'");
                 }
                 var o = $nodes[name];
-                if (o !== null && typeof o === "object" && !o.__ffNode) {
-                    o.all = function () { return o.items || [o.item || o]; };
-                    o.first = function () { return (o.items && o.items.length > 0) ? o.items[0] : (o.item || o); };
-                    o.last = function () { return (o.items && o.items.length > 0) ? o.items[o.items.length - 1] : (o.item || o); };
-                    o.__ffNode = true;
+                var w = { item: o.item || o, items: o.items || [o.item || o] };
+                w.all = function () { return w.items; };
+                w.first = function () { return w.items[0]; };
+                w.last = function () { return w.items[w.items.length - 1]; };
+                for (var k in o) {
+                    if (Object.prototype.hasOwnProperty.call(o, k) && k !== "item" && k !== "items") w[k] = o[k];
                 }
-                return o;
+                return w;
             }
             function __ffTruthy(v) { return !!v; }
             function base64(s) { return __base64(String(s)); }
