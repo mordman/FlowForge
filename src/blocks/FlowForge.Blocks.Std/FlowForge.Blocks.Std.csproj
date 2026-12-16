@@ -13,7 +13,9 @@
     <ProjectReference Include="..\..\sdk\FlowForge.Blocks.Abstractions\FlowForge.Blocks.Abstractions.csproj" />
     <ProjectReference Include="..\..\sdk\FlowForge.Blocks.Sdk\FlowForge.Blocks.Sdk.csproj" />
     <ProjectReference Include="..\..\core\FlowForge.Expressions\FlowForge.Expressions.csproj" />
-  </ItemGroup>
+      <PackageReference Include="System.IdentityModel.Tokens.Jwt" Version="8.25.0" />
+    <PackageReference Include="Novell.Directory.Ldap" Version="2.2.1" />
+    </ItemGroup>
 
   <ItemGroup>
     <!-- SCR.JavaScript (§4.4) использует движок выражений напрямую -->
