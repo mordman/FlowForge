@@ -60,6 +60,13 @@ public sealed class RunState
     public DateTimeOffset StartedAt { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset? FinishedAt { get; set; }
     public string? Error { get; set; }
+
+    /// <summary>Узел, ожидающий внешнего события (§4.16): WaitEvent/ApprovalRequest в паузе.</summary>
+    public string? WaitingNode { get; set; }
+
+    /// <summary>Ключ ожидаемого события (для валидации вебхука возобновления).</summary>
+    public string? WaitingEventKey { get; set; }
+
     public Dictionary<string, object?> Params { get; init; } = [];
     public Dictionary<string, NodeRunState> NodeStates { get; init; } = [];
     public Dictionary<string, List<NodeBuffer>> Buffers { get; init; } = [];

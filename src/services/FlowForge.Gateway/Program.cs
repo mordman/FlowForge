@@ -48,6 +48,10 @@ builder.Services.AddSingleton(sp => new DbCredentialHub(
 builder.Services.AddSingleton<FlowForge.Blocks.ICredentialResolver>(sp => sp.GetRequiredService<DbCredentialHub>());
 builder.Services.TryAddSingleton<FlowForge.Blocks.IPermissionEvaluator, AllowAllPermissionEvaluator>();  // dev-fallback §13; prod-политики — M2+
 builder.Services.AddSingleton<FlowForge.Blocks.IDbProviderFactory, ThrowingDbFactory>();
+builder.Services.AddSingleton(new InMemoryFormTicketStore(   // формы/согласования §4.16 (M2.4)
+    config["FlowForge:FormsSecret"] ?? "flowforge-forms-dev"));
+builder.Services.AddSingleton<FlowForge.Blocks.IFormTicketStore>(
+    sp => sp.GetRequiredService<InMemoryFormTicketStore>());
 builder.Services.AddSingleton<FlowForge.Blocks.IHttpClientFactory, ThrowingHttpFactory>();
 
 builder.Services.Replace(ServiceDescriptor.Singleton<IRunStore>(sp =>
@@ -182,6 +186,159 @@ api.MapPost("/runs/{id}/resume", async (string id, RunExecutor executor, IRunSto
     var state = await Task.Run(() => executor.ResumeAsync(id));
     return Results.Ok(RunResponse.From(state));
 });
+
+// 15-17. Формы и согласования (§4.16, M2.4): динамические формы (single-use подписанные
+// токены) + карточки согласований (quorum) + внешние события WaitEvent
+api.MapGet("/forms/{workflowId}/{nodeId}", async (
+    string workflowId, string nodeId, IWorkflowRepository repo, InMemoryFormTicketStore forms) =>
+{
+    var definition = await repo.GetAsync(workflowId);
+    var node = definition?.Nodes.FirstOrDefault(n => n.Id == nodeId && n.Type == "INT.FormTrigger");
+    if (node is null)
+        return Results.NotFound(new { error = $"форма {workflowId}/{nodeId} не найдена" });
+
+    var form = node.Config["form"] as JsonObject;
+    var fields = (form?["fields"] as JsonArray)?.Select(f => new FormField(
+        f!["name"]!.ToString(),
+        f["label"]?.ToString() ?? f["name"]!.ToString(),
+        f["type"]?.ToString() ?? "text",
+        f["required"]?.GetValue<bool>() == true,
+        (f["options"] as JsonArray)?.Select(o => o!.ToString()).ToList())).ToList() ?? [];
+
+    var ticket = await forms.IssueAsync(new FormTicket(
+        Token: FormTokenSecurity.NewToken(), Signature: "",
+        WorkflowId: workflowId, RunId: null, NodeId: nodeId,
+        EventKey: "form:" + nodeId, Kind: "form",
+        Title: form?["title"]?.ToString() ?? "Форма",
+        Fields: fields, Options: [], Quorum: 1, Decisions: [], Used: false,
+        ExpiresAt: DateTimeOffset.UtcNow.AddHours(24)), CancellationToken.None);
+
+    return Results.Ok(new
+    {
+        title = ticket.Title,
+        fields,
+        token = ticket.Token,
+        signature = ticket.Signature,
+        submitUrl = $"/api/v1/forms/{workflowId}/{nodeId}",
+    });
+});
+
+api.MapPost("/forms/{workflowId}/{nodeId}", async (
+    string workflowId, string nodeId, JsonObject body,
+    IWorkflowRepository repo, RunExecutor executor, InMemoryFormTicketStore forms) =>
+{
+    var token = body["token"]?.ToString();
+    var answers = body["answers"] as JsonObject;
+    if (token is null || answers is null)
+        return Results.BadRequest(new { error = "нужны token и answers" });
+
+    var ticket = await forms.GetAsync(token);
+    if (ticket is null)
+        return Results.NotFound(new { error = "токен формы не найден" });
+    if (!forms.VerifySignature(ticket))
+        return Results.BadRequest(new { error = "подпись токена не сходится" });
+    if (ticket.Used)
+        return Results.BadRequest(new { error = "токен уже использован (single-use)" });
+    if (ticket.ExpiresAt < DateTimeOffset.UtcNow)
+        return Results.BadRequest(new { error = "срок жизни токена истёк" });
+    await forms.ConsumeAsync(token);
+
+    var definition = await repo.GetAsync(workflowId);
+    if (definition is null)
+        return Results.NotFound(new { error = $"сценарий {workflowId} не найден" });
+
+    answers["form"] = new JsonObject { ["workflowId"] = workflowId, ["nodeId"] = nodeId };
+    var runId = $"run-{Guid.NewGuid():N}"[..16];
+    _ = Task.Run(() => executor.ExecuteAsync(definition, new RunOptions(
+        RunId: runId, Trigger: answers)));
+    return Results.Accepted($"/api/v1/runs/{runId}", new { runId, workflowId });
+});
+
+api.MapGet("/approvals/{token}", async (string token, InMemoryFormTicketStore forms) =>
+{
+    var ticket = await forms.GetAsync(token);
+    if (ticket is null)
+        return Results.NotFound(new { error = "карточка не найдена" });
+    return Results.Ok(new
+    {
+        ticket.Title,
+        ticket.Options,
+        ticket.Quorum,
+        collected = ticket.Decisions.Count,
+        decisions = ticket.Decisions.Select(d => new
+        {
+            decision = d["decision"]?.ToString(),
+            by = d["by"]?.ToString(),
+        }),
+        ticket.ExpiresAt,
+        used = ticket.Used,
+    });
+});
+
+api.MapPost("/approvals/{token}", async (
+    string token, JsonObject body, RunExecutor executor, InMemoryFormTicketStore forms) =>
+{
+    var ticket = await forms.GetAsync(token);
+    if (ticket is null)
+        return Results.NotFound(new { error = "карточка не найдена" });
+    if (!forms.VerifySignature(ticket))
+        return Results.BadRequest(new { error = "подпись токена не сходится" });
+    if (ticket.Used)
+        return Results.BadRequest(new { error = "кворум собран, карточка закрыта" });
+    var decision = body["decision"]?.ToString();
+    if (decision is null || !ticket.Options.Contains(decision))
+        return Results.BadRequest(new
+        {
+            error = $"решение должно быть одним из: {string.Join(", ", ticket.Options)}",
+        });
+
+    var record = new JsonObject
+    {
+        ["decision"] = decision,
+        ["by"] = body["by"]?.ToString() ?? "anonymous",
+    };
+    if (body["comment"] is { } comment)
+        record["comment"] = comment.DeepClone();
+    try
+    {
+        await forms.AppendDecisionAsync(token, record);
+    }
+    catch (InvalidOperationException ex)
+    {
+        return Results.Conflict(new { error = ex.Message });
+    }
+
+    if (ticket.Decisions.Count < ticket.Quorum)
+        return Results.Ok(new
+        {
+            status = "waiting",
+            collected = ticket.Decisions.Count,
+            quorum = ticket.Quorum,
+        });
+
+    var state = await executor.ResumeAsync(ticket.RunId!, record);   // движок читает тикет
+    await forms.ConsumeAsync(token);   // single-use: гасим после возобновления
+    return Results.Ok(RunResponse.From(state));
+});
+
+api.MapPost("/runs/{id}/events", async (
+    string id, JsonObject body, RunExecutor executor, IRunStore store) =>
+{
+    var state = await store.GetAsync(id);
+    if (state is null)
+        return Results.NotFound(new { error = $"run {id} не найден" });
+    if (state.Status != RunStatus.Paused || state.WaitingNode is null)
+        return Results.Conflict(new { error = $"run {id} не ожидает внешних событий (статус {state.Status})" });
+    if (body["eventKey"]?.ToString() is { } key && key != state.WaitingEventKey)
+        return Results.Conflict(new
+        {
+            error = $"run {id} ждёт событие «{state.WaitingEventKey}», пришло «{key}»",
+        });
+
+    var resumed = await executor.ResumeAsync(id, body);
+    return Results.Ok(RunResponse.From(resumed));
+});
+
 
 // 13-14. Креды: write-only (§7)
 api.MapPut("/credentials/{id}", async (string id, CredentialDto dto, DbCredentialHub hub) =>
