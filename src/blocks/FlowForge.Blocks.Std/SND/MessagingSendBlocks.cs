@@ -364,12 +364,12 @@ public sealed class WebPushNotifyBlock : IBlock
 }
 
 /// <summary>SND-09 MobilePushNotify: FCM legacy HTTP API (§4.11).</summary>
-[Block("SND.MobilePushNotify", "1.0.0", Category = "SND", DisplayName = "MobilePushNotify (FCM)")]
+[Block("SND.MobilePush", "1.0.0", Category = "SND", DisplayName = "MobilePush (FCM)")]
 public sealed class MobilePushNotifyBlock : IBlock
 {
     private static readonly ExpressionEngine Engine = new();
 
-    public string TypeId => "SND.MobilePushNotify";
+    public string TypeId => "SND.MobilePush";
     public string Version => "1.0.0";
 
     public BlockSchema Schema => new(TypeId, Version, BlockSchemas.Parse("""
@@ -389,12 +389,12 @@ public sealed class MobilePushNotifyBlock : IBlock
     {
         var ectx = ExpressionBridge.Context(ctx, ctx.Input.Items.FirstOrDefault());
         var to = Engine.Interpolate(ctx.Config.Get<string>("to")
-            ?? throw new InvalidOperationException("SND.MobilePushNotify: config.to обязателен"), ectx);
+            ?? throw new InvalidOperationException("SND.MobilePush: config.to обязателен"), ectx);
         var text = Engine.Interpolate(ctx.Config.Get<string>("text")
-            ?? throw new InvalidOperationException("SND.MobilePushNotify: config.text обязателен"), ectx);
+            ?? throw new InvalidOperationException("SND.MobilePush: config.text обязателен"), ectx);
         var title = Engine.Interpolate(ctx.Config.Get<string>("title") ?? "FlowForge", ectx);
         var credentialRef = ctx.Config.Get<string>("credential")
-            ?? throw new InvalidOperationException("SND.MobilePushNotify: config.credential обязателен");
+            ?? throw new InvalidOperationException("SND.MobilePush: config.credential обязателен");
         var serverKey = await SndHttpSupport.RequireFieldAsync(ctx, credentialRef, "serverKey", TypeId, ct);
 
         await SndHttpSupport.PostJsonAsync(ctx, TypeId, "https://fcm.googleapis.com/fcm/send",

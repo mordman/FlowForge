@@ -12,7 +12,7 @@ namespace FlowForge.Blocks.Std.Tests;
 public sealed class RegistryAndInnValidatorTests
 {
     [Fact]
-    public void Registry_lists_all_standard_blocks_plus_custom()
+    public async Task Registry_lists_all_standard_blocks_plus_custom()
     {
         var services = new ServiceCollection()
             .AddBlockPipelineDefaults()   // IAuditSink/DevNull для AuditEventBlock
@@ -24,6 +24,22 @@ public sealed class RegistryAndInnValidatorTests
         var registry = provider.GetRequiredService<BlockRegistry>();
 
         Assert.Equal(148, registry.List().Count);   // 136 + HW 10 (M4.1) + SCR.Python/RunProcess (M4.3)
+
+        // артефакт runtime-состава (генерация FF_GEN_RUNTIME=1): CI сверяет L2-множество реестра
+        if (Environment.GetEnvironmentVariable("FF_GEN_RUNTIME") == "1")
+        {
+            var root = Directory.GetCurrentDirectory()
+                .Split("tests" + Path.DirectorySeparatorChar)[0];
+            var artifact = new JsonObject
+            {
+                ["count"] = registry.List().Count,
+                ["types"] = new JsonArray(
+                    [.. registry.List().Select(b => (System.Text.Json.Nodes.JsonNode?)b.TypeId)]),
+            };
+            await File.WriteAllTextAsync(
+                Path.Combine(root, "artifacts/runtime-blocks.json"),
+                artifact.ToJsonString());
+        }
         Assert.True(registry.Exists("ETL.ReadCsv"));
         Assert.True(registry.Exists("FLW.Merge"));
         Assert.True(registry.Exists("FS.ReadFile"));
