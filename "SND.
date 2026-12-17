@@ -1,0 +1,34 @@
+src/blocks/FlowForge.Blocks.Std/SND/EmailSendBlock.cs:12:    public string TypeId => "SND.EmailSend";
+src/blocks/FlowForge.Blocks.Std/SND/EmailSendBlock.cs:15:    public BlockSchema Schema => new(TypeId, Version, BlockSchemas.Parse("""
+src/blocks/FlowForge.Blocks.Std/SND/MessagingSendBlocks.cs:53:    public string TypeId => "SND.SlackSend";
+src/blocks/FlowForge.Blocks.Std/SND/MessagingSendBlocks.cs:56:    public BlockSchema Schema => new(TypeId, Version, BlockSchemas.Parse("""
+src/blocks/FlowForge.Blocks.Std/SND/MessagingSendBlocks.cs:80:            receipt = await SndHttpSupport.PostJsonAsync(ctx, TypeId, webhookUrl,
+src/blocks/FlowForge.Blocks.Std/SND/MessagingSendBlocks.cs:91:            receipt = await SndHttpSupport.PostJsonAsync(ctx, TypeId, "https://slack.com/api/chat.postMessage",
+src/blocks/FlowForge.Blocks.Std/SND/MessagingSendBlocks.cs:113:    public string TypeId => "SND.TeamsSend";
+src/blocks/FlowForge.Blocks.Std/SND/MessagingSendBlocks.cs:116:    public BlockSchema Schema => new(TypeId, Version, BlockSchemas.Parse("""
+src/blocks/FlowForge.Blocks.Std/SND/MessagingSendBlocks.cs:135:        var webhookUrl = await SndHttpSupport.RequireFieldAsync(ctx, credentialRef, "webhookUrl", TypeId, ct);
+src/blocks/FlowForge.Blocks.Std/SND/MessagingSendBlocks.cs:140:        await SndHttpSupport.PostJsonAsync(ctx, TypeId, webhookUrl, payload, new Dictionary<string, string>(), ct);
+src/blocks/FlowForge.Blocks.Std/SND/MessagingSendBlocks.cs:159:    public string TypeId => "SND.WhatsAppSend";
+src/blocks/FlowForge.Blocks.Std/SND/MessagingSendBlocks.cs:162:    public BlockSchema Schema => new(TypeId, Version, BlockSchemas.Parse("""
+src/blocks/FlowForge.Blocks.Std/SND/MessagingSendBlocks.cs:190:        await SndHttpSupport.PostJsonAsync(ctx, TypeId,
+src/blocks/FlowForge.Blocks.Std/SND/MessagingSendBlocks.cs:218:    public string TypeId => "SND.SmsSend";
+src/blocks/FlowForge.Blocks.Std/SND/MessagingSendBlocks.cs:221:    public BlockSchema Schema => new(TypeId, Version, BlockSchemas.Parse("""
+src/blocks/FlowForge.Blocks.Std/SND/MessagingSendBlocks.cs:252:        await SndHttpSupport.PostJsonAsync(ctx, TypeId, apiUrl, payload,
+src/blocks/FlowForge.Blocks.Std/SND/MessagingSendBlocks.cs:272:    public string TypeId => "SND.DiscordSend";
+src/blocks/FlowForge.Blocks.Std/SND/MessagingSendBlocks.cs:275:    public BlockSchema Schema => new(TypeId, Version, BlockSchemas.Parse("""
+src/blocks/FlowForge.Blocks.Std/SND/MessagingSendBlocks.cs:294:        var webhookUrl = await SndHttpSupport.RequireFieldAsync(ctx, credentialRef, "webhookUrl", TypeId, ct);
+src/blocks/FlowForge.Blocks.Std/SND/MessagingSendBlocks.cs:299:        await SndHttpSupport.PostJsonAsync(ctx, TypeId, webhookUrl, payload, new Dictionary<string, string>(), ct);
+src/blocks/FlowForge.Blocks.Std/SND/MessagingSendBlocks.cs:318:    public string TypeId => "SND.WebPushNotify";
+src/blocks/FlowForge.Blocks.Std/SND/MessagingSendBlocks.cs:321:    public BlockSchema Schema => new(TypeId, Version, BlockSchemas.Parse("""
+src/blocks/FlowForge.Blocks.Std/SND/MessagingSendBlocks.cs:366:/// <summary>SND-09 MobilePushNotify: FCM legacy HTTP API (§4.11).</summary>
+src/blocks/FlowForge.Blocks.Std/SND/MessagingSendBlocks.cs:367:[Block("SND.MobilePushNotify", "1.0.0", Category = "SND", DisplayName = "MobilePushNotify (FCM)")]
+src/blocks/FlowForge.Blocks.Std/SND/MessagingSendBlocks.cs:368:public sealed class MobilePushNotifyBlock : IBlock
+src/blocks/FlowForge.Blocks.Std/SND/MessagingSendBlocks.cs:372:    public string TypeId => "SND.MobilePushNotify";
+src/blocks/FlowForge.Blocks.Std/SND/MessagingSendBlocks.cs:375:    public BlockSchema Schema => new(TypeId, Version, BlockSchemas.Parse("""
+src/blocks/FlowForge.Blocks.Std/SND/MessagingSendBlocks.cs:392:            ?? throw new InvalidOperationException("SND.MobilePushNotify: config.to обязателен"), ectx);
+src/blocks/FlowForge.Blocks.Std/SND/MessagingSendBlocks.cs:394:            ?? throw new InvalidOperationException("SND.MobilePushNotify: config.text обязателен"), ectx);
+src/blocks/FlowForge.Blocks.Std/SND/MessagingSendBlocks.cs:397:            ?? throw new InvalidOperationException("SND.MobilePushNotify: config.credential обязателен");
+src/blocks/FlowForge.Blocks.Std/SND/MessagingSendBlocks.cs:398:        var serverKey = await SndHttpSupport.RequireFieldAsync(ctx, credentialRef, "serverKey", TypeId, ct);
+src/blocks/FlowForge.Blocks.Std/SND/MessagingSendBlocks.cs:400:        await SndHttpSupport.PostJsonAsync(ctx, TypeId, "https://fcm.googleapis.com/fcm/send",
+src/blocks/FlowForge.Blocks.Std/SND/TelegramSendBlock.cs:14:    public string TypeId => "SND.TelegramSend";
+src/blocks/FlowForge.Blocks.Std/SND/TelegramSendBlock.cs:17:    public BlockSchema Schema => new(TypeId, Version, BlockSchemas.Parse("""

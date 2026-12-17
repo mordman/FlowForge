@@ -86,6 +86,24 @@ def validate_marketplace():
         (ok if passed else fail)(message)
 
 
+def validate_runtime_maturity():
+    print("== Runtime-состав и maturity (§17) ==")
+    runtime = json.loads((ROOT / "artifacts/runtime-blocks.json").read_text(encoding="utf-8"))
+    types = set(runtime["types"])
+    reg = json.loads((ROOT / "registry/block-catalog.json").read_text(encoding="utf-8"))
+    l2 = {b["type"] for b in reg["blocks"] if b["maturity"] == "L2"}
+    in_catalog = types & {b["type"] for b in reg["blocks"]}
+
+    checks = [
+        (runtime["count"] == len(types) == 148, f"runtime = {len(types)} = 148"),
+        (l2 == in_catalog, "L2-множество совпадает с runtime-составом"),
+        (len(l2) == len(in_catalog), f"L2 = {len(l2)}"),
+        (len(types - {b['type'] for b in reg['blocks']}) <= 1, "вне каталога — только CUSTOM-пример"),
+    ]
+    for passed, message in checks:
+        (ok if passed else fail)(message)
+
+
 def validate_hw_certification():
     print("== HW-сертификация (§17 M4) ==")
     cert = json.loads((ROOT / "artifacts/hw-certification.json").read_text(encoding="utf-8"))
@@ -117,6 +135,7 @@ if __name__ == "__main__":
     validate_registry()
     validate_hw_certification()
     validate_marketplace()
+    validate_runtime_maturity()
     print()
     if ERRORS:
         print(f"ИТОГ: {len(ERRORS)} ошибок")

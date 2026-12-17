@@ -11,229 +11,1768 @@
     "L3": "hardened: HA + наблюдаемость + безопасность"
   },
   "groups": {
-    "FS":  { "title": "Файловая система", "count": 12, "m1": 5 },
-    "ZIP": { "title": "Архивация", "count": 6, "m1": 2 },
-    "ETL": { "title": "Данные / ETL", "count": 18, "m1": 9 },
-    "SCR": { "title": "Скрипты и процессы", "count": 6, "m1": 2 },
-    "FLW": { "title": "Управление потоком", "count": 22, "m1": 15 },
-    "VAR": { "title": "Переменные и состояние", "count": 4, "m1": 2 },
-    "AUN": { "title": "Аутентификация", "count": 9, "m1": 0 },
-    "AUZ": { "title": "Авторизация", "count": 3, "m1": 0 },
-    "LLM": { "title": "LLM / AI", "count": 16, "m1": 0 },
-    "HW":  { "title": "Оборудование", "count": 10, "m1": 0 },
-    "SND": { "title": "Отправка сообщений", "count": 9, "m1": 2 },
-    "RCV": { "title": "Получение сообщений / триггеры", "count": 8, "m1": 1 },
-    "NET": { "title": "Сеть и протоколы", "count": 10, "m1": 1 },
-    "DB":  { "title": "Базы данных", "count": 30, "m1": 4 },
-    "MQ":  { "title": "Очереди и шины", "count": 6, "m1": 0 },
-    "TIM": { "title": "Время и планирование", "count": 4, "m1": 1 },
-    "DOC": { "title": "Документы и медиа", "count": 12, "m1": 0 },
-    "SEC": { "title": "Криптография и секреты", "count": 7, "m1": 0 },
-    "OPS": { "title": "Наблюдаемость и служебные", "count": 5, "m1": 1 },
-    "INT": { "title": "Интерактив и диалоги", "count": 5, "m1": 0 }
+    "FS": {
+      "title": "Файловая система",
+      "count": 12,
+      "m1": 5
+    },
+    "ZIP": {
+      "title": "Архивация",
+      "count": 6,
+      "m1": 2
+    },
+    "ETL": {
+      "title": "Данные / ETL",
+      "count": 18,
+      "m1": 9
+    },
+    "SCR": {
+      "title": "Скрипты и процессы",
+      "count": 6,
+      "m1": 2
+    },
+    "FLW": {
+      "title": "Управление потоком",
+      "count": 22,
+      "m1": 15
+    },
+    "VAR": {
+      "title": "Переменные и состояние",
+      "count": 4,
+      "m1": 2
+    },
+    "AUN": {
+      "title": "Аутентификация",
+      "count": 9,
+      "m1": 0
+    },
+    "AUZ": {
+      "title": "Авторизация",
+      "count": 3,
+      "m1": 0
+    },
+    "LLM": {
+      "title": "LLM / AI",
+      "count": 16,
+      "m1": 0
+    },
+    "HW": {
+      "title": "Оборудование",
+      "count": 10,
+      "m1": 0
+    },
+    "SND": {
+      "title": "Отправка сообщений",
+      "count": 9,
+      "m1": 2
+    },
+    "RCV": {
+      "title": "Получение сообщений / триггеры",
+      "count": 8,
+      "m1": 1
+    },
+    "NET": {
+      "title": "Сеть и протоколы",
+      "count": 10,
+      "m1": 1
+    },
+    "DB": {
+      "title": "Базы данных",
+      "count": 30,
+      "m1": 4
+    },
+    "MQ": {
+      "title": "Очереди и шины",
+      "count": 6,
+      "m1": 0
+    },
+    "TIM": {
+      "title": "Время и планирование",
+      "count": 4,
+      "m1": 1
+    },
+    "DOC": {
+      "title": "Документы и медиа",
+      "count": 12,
+      "m1": 0
+    },
+    "SEC": {
+      "title": "Криптография и секреты",
+      "count": 7,
+      "m1": 0
+    },
+    "OPS": {
+      "title": "Наблюдаемость и служебные",
+      "count": 5,
+      "m1": 1
+    },
+    "INT": {
+      "title": "Интерактив и диалоги",
+      "count": 5,
+      "m1": 0
+    }
   },
   "blocks": [
-    { "id": "FS-01", "type": "FS.ReadFile", "group": "FS", "title": "ReadFile", "ru": "чтение файла → binary", "maturity": "L0", "m1": true },
-    { "id": "FS-02", "type": "FS.WriteFile", "group": "FS", "title": "WriteFile", "ru": "запись из binary/текста", "maturity": "L0", "m1": true },
-    { "id": "FS-03", "type": "FS.AppendFile", "group": "FS", "title": "AppendFile", "ru": "дозапись в конец", "maturity": "L0" },
-    { "id": "FS-04", "type": "FS.CopyFile", "group": "FS", "title": "CopyFile", "ru": "копирование, в т.ч. между шарами", "maturity": "L0", "m1": true },
-    { "id": "FS-05", "type": "FS.MoveFile", "group": "FS", "title": "MoveFile", "ru": "перемещение/переименование", "maturity": "L0" },
-    { "id": "FS-06", "type": "FS.DeleteFile", "group": "FS", "title": "DeleteFile", "ru": "удаление (корзина/безвозвратно)", "maturity": "L0", "m1": true },
-    { "id": "FS-07", "type": "FS.FileExists", "group": "FS", "title": "FileExists", "ru": "проверка существования (ветвление)", "maturity": "L0" },
-    { "id": "FS-08", "type": "FS.ListFiles", "group": "FS", "title": "ListFiles", "ru": "список по маске, рекурсия", "maturity": "L0", "m1": true },
-    { "id": "FS-09", "type": "FS.CreateFolder", "group": "FS", "title": "CreateFolder", "ru": "создание каталога", "maturity": "L0" },
-    { "id": "FS-10", "type": "FS.DeleteFolder", "group": "FS", "title": "DeleteFolder", "ru": "удаление каталога", "maturity": "L0" },
-    { "id": "FS-11", "type": "FS.FileInfo", "group": "FS", "title": "FileInfo", "ru": "размер, MIME, хэш, даты", "maturity": "L0" },
-    { "id": "FS-12", "type": "FS.WatchFolder", "group": "FS", "title": "WatchFolder", "ru": "триггер: создание/изменение/удаление", "maturity": "L0" },
-    { "id": "ZIP-01", "type": "ZIP.CreateZip", "group": "ZIP", "title": "CreateZip", "ru": "архив из файлов/папки", "maturity": "L0", "m1": true },
-    { "id": "ZIP-02", "type": "ZIP.ExtractZip", "group": "ZIP", "title": "ExtractZip", "ru": "распаковка", "maturity": "L0", "m1": true },
-    { "id": "ZIP-03", "type": "ZIP.AddToZip", "group": "ZIP", "title": "AddToZip", "ru": "добавить/обновить файлы в архиве", "maturity": "L0" },
-    { "id": "ZIP-04", "type": "ZIP.ZipPassword", "group": "ZIP", "title": "ZipPassword", "ru": "архив с паролем AES-256", "maturity": "L0" },
-    { "id": "ZIP-05", "type": "ZIP.GzipCompress", "group": "ZIP", "title": "GzipCompress", "ru": "сжатие файла/потока", "maturity": "L0" },
-    { "id": "ZIP-06", "type": "ZIP.GzipDecompress", "group": "ZIP", "title": "GzipDecompress", "ru": "распаковка gzip", "maturity": "L0" },
-    { "id": "ETL-01", "type": "ETL.ReadCsv", "group": "ETL", "title": "ReadCsv", "ru": "чтение CSV (кодировки, разделители)", "maturity": "L0", "m1": true },
-    { "id": "ETL-02", "type": "ETL.WriteCsv", "group": "ETL", "title": "WriteCsv", "ru": "запись CSV", "maturity": "L0", "m1": true },
-    { "id": "ETL-03", "type": "ETL.ParseJson", "group": "ETL", "title": "ParseJson", "ru": "разбор + JMESPath", "maturity": "L0", "m1": true },
-    { "id": "ETL-04", "type": "ETL.BuildJson", "group": "ETL", "title": "BuildJson", "ru": "сборка JSON по шаблону", "maturity": "L0", "m1": true },
-    { "id": "ETL-05", "type": "ETL.ParseXml", "group": "ETL", "title": "ParseXml", "ru": "разбор + XPath", "maturity": "L0" },
-    { "id": "ETL-06", "type": "ETL.XsltTransform", "group": "ETL", "title": "XsltTransform", "ru": "XSLT-преобразование", "maturity": "L0" },
-    { "id": "ETL-07", "type": "ETL.MapFields", "group": "ETL", "title": "MapFields", "ru": "маппинг полей между схемами", "maturity": "L0", "m1": true },
-    { "id": "ETL-08", "type": "ETL.FilterRows", "group": "ETL", "title": "FilterRows", "ru": "фильтрация items по выражению", "maturity": "L0", "m1": true },
-    { "id": "ETL-09", "type": "ETL.SortRows", "group": "ETL", "title": "SortRows", "ru": "сортировка", "maturity": "L0" },
-    { "id": "ETL-10", "type": "ETL.Aggregate", "group": "ETL", "title": "Aggregate", "ru": "group by, sum/avg/count", "maturity": "L0" },
-    { "id": "ETL-11", "type": "ETL.JoinDatasets", "group": "ETL", "title": "JoinDatasets", "ru": "inner/left/lookup join", "maturity": "L0" },
-    { "id": "ETL-12", "type": "ETL.UnionDatasets", "group": "ETL", "title": "UnionDatasets", "ru": "объединение наборов", "maturity": "L0" },
-    { "id": "ETL-13", "type": "ETL.ConditionalSplit", "group": "ETL", "title": "ConditionalSplit", "ru": "разделение потока по условиям", "maturity": "L0" },
-    { "id": "ETL-14", "type": "ETL.ValidateSchema", "group": "ETL", "title": "ValidateSchema", "ru": "валидация JSON Schema + отбраковка", "maturity": "L0" },
-    { "id": "ETL-15", "type": "ETL.SetFields", "group": "ETL", "title": "SetFields", "ru": "установка/переименование/удаление полей item", "maturity": "L0", "m1": true },
-    { "id": "ETL-16", "type": "ETL.SplitOut", "group": "ETL", "title": "SplitOut", "ru": "массив/поле → отдельные items", "maturity": "L0", "m1": true },
-    { "id": "ETL-17", "type": "ETL.Limit", "group": "ETL", "title": "Limit", "ru": "оставить первые N items", "maturity": "L0", "m1": true },
-    { "id": "ETL-18", "type": "ETL.HtmlExtract", "group": "ETL", "title": "HtmlExtract", "ru": "извлечение данных из HTML по CSS/XPath", "maturity": "L0" },
-    { "id": "SCR-01", "type": "SCR.CSharpScript", "group": "SCR", "title": "CSharpScript", "ru": "Roslyn-скрипт в песочнице", "maturity": "L0" },
-    { "id": "SCR-02", "type": "SCR.JavaScript", "group": "SCR", "title": "JavaScript", "ru": "Jint: на item или на все", "maturity": "L0", "m1": true },
-    { "id": "SCR-03", "type": "SCR.Python", "group": "SCR", "title": "Python", "ru": "sandbox-контейнер", "maturity": "L0" },
-    { "id": "SCR-04", "type": "SCR.PowerShell", "group": "SCR", "title": "PowerShell", "ru": "скрипт/командлет", "maturity": "L0" },
-    { "id": "SCR-05", "type": "SCR.RunProcess", "group": "SCR", "title": "RunProcess", "ru": "внешний exe: аргументы, stdout/stderr, exit code", "maturity": "L0" },
-    { "id": "SCR-06", "type": "SCR.Expression", "group": "SCR", "title": "Expression", "ru": "вычисление выражения над контекстом", "maturity": "L0", "m1": true },
-    { "id": "FLW-01", "type": "FLW.Start", "group": "FLW", "title": "Start", "ru": "ручной запуск, входные параметры", "maturity": "L0", "m1": true },
-    { "id": "FLW-02", "type": "FLW.Sequence", "group": "FLW", "title": "Sequence", "ru": "контейнер-последовательность", "maturity": "L0" },
-    { "id": "FLW-03", "type": "FLW.IfElse", "group": "FLW", "title": "IfElse", "ru": "условное ветвление", "maturity": "L0", "m1": true },
-    { "id": "FLW-04", "type": "FLW.Switch", "group": "FLW", "title": "Switch", "ru": "многовариантный выбор", "maturity": "L0", "m1": true },
-    { "id": "FLW-05", "type": "FLW.ForEach", "group": "FLW", "title": "ForEach", "ru": "цикл по items, параллелизм", "maturity": "L0", "m1": true },
-    { "id": "FLW-06", "type": "FLW.While", "group": "FLW", "title": "While", "ru": "цикл с условием", "maturity": "L0" },
-    { "id": "FLW-07", "type": "FLW.Parallel", "group": "FLW", "title": "Parallel", "ru": "асинхронный fan-out ветвей", "maturity": "L0", "m1": true },
-    { "id": "FLW-08", "type": "FLW.Join", "group": "FLW", "title": "Join", "ru": "fan-in: wait all/any, слияние", "maturity": "L0", "m1": true },
-    { "id": "FLW-09", "type": "FLW.SubWorkflow", "group": "FLW", "title": "SubWorkflow", "ru": "вложенный сценарий (id + версия)", "maturity": "L0", "m1": true },
-    { "id": "FLW-10", "type": "FLW.TryCatchFinally", "group": "FLW", "title": "TryCatchFinally", "ru": "контейнер обработки ошибок", "maturity": "L0", "m1": true },
-    { "id": "FLW-11", "type": "FLW.Retry", "group": "FLW", "title": "Retry", "ru": "контейнер повтора группы блоков", "maturity": "L0", "m1": true },
-    { "id": "FLW-12", "type": "FLW.Delay", "group": "FLW", "title": "Delay", "ru": "пауза / ожидание до времени", "maturity": "L0", "m1": true },
-    { "id": "FLW-13", "type": "FLW.WaitEvent", "group": "FLW", "title": "WaitEvent", "ru": "внешний сигнал по вебхук-токену", "maturity": "L0" },
-    { "id": "FLW-14", "type": "FLW.BreakContinue", "group": "FLW", "title": "BreakContinue", "ru": "управление циклом", "maturity": "L0" },
-    { "id": "FLW-15", "type": "FLW.Throw", "group": "FLW", "title": "Throw", "ru": "явная ошибка с кодом", "maturity": "L0" },
-    { "id": "FLW-16", "type": "FLW.Compensate", "group": "FLW", "title": "Compensate", "ru": "компенсация saga", "maturity": "L0" },
-    { "id": "FLW-17", "type": "FLW.Merge", "group": "FLW", "title": "Merge", "ru": "append / byPosition / byKey / chooseBranch", "maturity": "L0", "m1": true },
-    { "id": "FLW-18", "type": "FLW.SplitInBatches", "group": "FLW", "title": "SplitInBatches", "ru": "обработка чанками, ветка «готово»", "maturity": "L0", "m1": true },
-    { "id": "FLW-19", "type": "FLW.RemoveDuplicates", "group": "FLW", "title": "RemoveDuplicates", "ru": "дедупликация items", "maturity": "L0" },
-    { "id": "FLW-20", "type": "FLW.RespondToWebhook", "group": "FLW", "title": "RespondToWebhook", "ru": "ответ вызвавшему вебхуку", "maturity": "L0", "m1": true },
-    { "id": "FLW-21", "type": "FLW.ErrorTrigger", "group": "FLW", "title": "ErrorTrigger", "ru": "триггер сценария ошибок", "maturity": "L0", "m1": true },
-    { "id": "FLW-22", "type": "FLW.NoOp", "group": "FLW", "title": "NoOp", "ru": "пропуск/заглушка", "maturity": "L0", "m1": true },
-    { "id": "VAR-01", "type": "VAR.SetVariable", "group": "VAR", "title": "SetVariable", "ru": "установка переменной (scope: run/workflowStatic/project/env)", "maturity": "L0", "m1": true },
-    { "id": "VAR-02", "type": "VAR.GetVariable", "group": "VAR", "title": "GetVariable", "ru": "чтение переменной (scope)", "maturity": "L0", "m1": true },
-    { "id": "VAR-03", "type": "VAR.AppendToList", "group": "VAR", "title": "AppendToList", "ru": "накопление в список", "maturity": "L0" },
-    { "id": "VAR-04", "type": "VAR.Counter", "group": "VAR", "title": "Counter", "ru": "инкремент/декремент", "maturity": "L0" },
-    { "id": "AUN-01", "type": "AUN.ValidateCredentials", "group": "AUN", "title": "ValidateCredentials", "ru": "логин/пароль против БД/IdP", "maturity": "L0" },
-    { "id": "AUN-02", "type": "AUN.OAuth2ClientCredentials", "group": "AUN", "title": "OAuth2ClientCredentials", "ru": "получение и кэш токена", "maturity": "L0" },
-    { "id": "AUN-03", "type": "AUN.OAuth2AuthCode", "group": "AUN", "title": "OAuth2AuthCode", "ru": "код пользователя + refresh", "maturity": "L0" },
-    { "id": "AUN-04", "type": "AUN.OidcSso", "group": "AUN", "title": "OidcSso", "ru": "вход через OIDC (Keycloak/Entra)", "maturity": "L0" },
-    { "id": "AUN-05", "type": "AUN.LdapAd", "group": "AUN", "title": "LdapAd", "ru": "проверка в AD/LDAP", "maturity": "L0" },
-    { "id": "AUN-06", "type": "AUN.JwtIssue", "group": "AUN", "title": "JwtIssue", "ru": "выпуск JWT", "maturity": "L0" },
-    { "id": "AUN-07", "type": "AUN.JwtValidate", "group": "AUN", "title": "JwtValidate", "ru": "подпись, expiry, claims", "maturity": "L0" },
-    { "id": "AUN-08", "type": "AUN.ApiKey", "group": "AUN", "title": "ApiKey", "ru": "проверка API-ключа", "maturity": "L0" },
-    { "id": "AUN-09", "type": "AUN.TotpMfa", "group": "AUN", "title": "TotpMfa", "ru": "генерация/проверка OTP", "maturity": "L0" },
-    { "id": "AUZ-01", "type": "AUZ.CheckPermission", "group": "AUZ", "title": "CheckPermission", "ru": "RBAC: право на операцию", "maturity": "L0" },
-    { "id": "AUZ-02", "type": "AUZ.CheckRole", "group": "AUZ", "title": "CheckRole", "ru": "проверка роли", "maturity": "L0" },
-    { "id": "AUZ-03", "type": "AUZ.CheckPolicy", "group": "AUZ", "title": "CheckPolicy", "ru": "ABAC: политики по атрибутам", "maturity": "L0" },
-    { "id": "LLM-01", "type": "LLM.ChatCompletion", "group": "LLM", "title": "ChatCompletion", "ru": "промпт → ответ, любой провайдер", "maturity": "L0" },
-    { "id": "LLM-02", "type": "LLM.StructuredOutput", "group": "LLM", "title": "StructuredOutput", "ru": "ответ строго по JSON-схеме", "maturity": "L0" },
-    { "id": "LLM-03", "type": "LLM.PromptTemplate", "group": "LLM", "title": "PromptTemplate", "ru": "шаблон с переменными", "maturity": "L0" },
-    { "id": "LLM-04", "type": "LLM.Embeddings", "group": "LLM", "title": "Embeddings", "ru": "векторизация текста", "maturity": "L0" },
-    { "id": "LLM-05", "type": "LLM.VectorUpsert", "group": "LLM", "title": "VectorUpsert", "ru": "запись в векторную БД", "maturity": "L0" },
-    { "id": "LLM-06", "type": "LLM.VectorSearch", "group": "LLM", "title": "VectorSearch", "ru": "поиск ближайших", "maturity": "L0" },
-    { "id": "LLM-07", "type": "LLM.RagQuery", "group": "LLM", "title": "RagQuery", "ru": "retrieval + ответ с цитатами", "maturity": "L0" },
-    { "id": "LLM-08", "type": "LLM.AgentLoop", "group": "LLM", "title": "AgentLoop", "ru": "tool-calling с лимитом шагов", "maturity": "L0" },
-    { "id": "LLM-09", "type": "LLM.McpToolCall", "group": "LLM", "title": "McpToolCall", "ru": "вызов MCP-инструмента (платформа только MCP-клиент)", "maturity": "L0" },
-    { "id": "LLM-10", "type": "LLM.Summarize", "group": "LLM", "title": "Summarize", "ru": "суммаризация", "maturity": "L0" },
-    { "id": "LLM-11", "type": "LLM.Translate", "group": "LLM", "title": "Translate", "ru": "перевод", "maturity": "L0" },
-    { "id": "LLM-12", "type": "LLM.Classify", "group": "LLM", "title": "Classify", "ru": "классификация", "maturity": "L0" },
-    { "id": "LLM-13", "type": "LLM.ExtractEntities", "group": "LLM", "title": "ExtractEntities", "ru": "извлечение сущностей", "maturity": "L0" },
-    { "id": "LLM-14", "type": "LLM.Moderation", "group": "LLM", "title": "Moderation", "ru": "модерация контента", "maturity": "L0" },
-    { "id": "LLM-15", "type": "LLM.SpeechToText", "group": "LLM", "title": "SpeechToText", "ru": "распознавание речи", "maturity": "L0" },
-    { "id": "LLM-16", "type": "LLM.TextToSpeech", "group": "LLM", "title": "TextToSpeech", "ru": "синтез речи", "maturity": "L0" },
-    { "id": "HW-01", "type": "HW.PrintFile", "group": "HW", "title": "PrintFile", "ru": "печать PDF/RAW: принтер, лоток, дуплекс, копии", "maturity": "L2" },
-    { "id": "HW-02", "type": "HW.PrinterInfo", "group": "HW", "title": "PrinterInfo", "ru": "список принтеров, статус, очередь", "maturity": "L2" },
-    { "id": "HW-03", "type": "HW.UsbList", "group": "HW", "title": "UsbList", "ru": "универсальное перечисление USB (VID/PID)", "maturity": "L2" },
-    { "id": "HW-04", "type": "HW.UsbBulk", "group": "HW", "title": "UsbBulk", "ru": "универсальный обмен: bulk/interrupt endpoints", "maturity": "L2" },
-    { "id": "HW-05", "type": "HW.UsbHid", "group": "HW", "title": "UsbHid", "ru": "обмен с HID-устройствами", "maturity": "L2" },
-    { "id": "HW-06", "type": "HW.SerialPort", "group": "HW", "title": "SerialPort", "ru": "COM/RS-232 чтение/запись", "maturity": "L2" },
-    { "id": "HW-07", "type": "HW.Scan", "group": "HW", "title": "Scan", "ru": "сканирование TWAIN/WIA", "maturity": "L2" },
-    { "id": "HW-08", "type": "HW.BarcodeRead", "group": "HW", "title": "BarcodeRead", "ru": "ввод со сканера штрихкодов", "maturity": "L2" },
-    { "id": "HW-09", "type": "HW.CameraCapture", "group": "HW", "title": "CameraCapture", "ru": "снимок с камеры", "maturity": "L2" },
-    { "id": "HW-10", "type": "HW.SmartCard", "group": "HW", "title": "SmartCard", "ru": "чтение смарт-карты/ридера", "maturity": "L2" },
-    { "id": "SND-01", "type": "SND.EmailSend", "group": "SND", "title": "EmailSend", "ru": "SMTP: HTML, вложения", "maturity": "L0", "m1": true },
-    { "id": "SND-02", "type": "SND.TelegramSend", "group": "SND", "title": "TelegramSend", "ru": "сообщение/файл в чат", "maturity": "L0", "m1": true },
-    { "id": "SND-03", "type": "SND.SlackSend", "group": "SND", "title": "SlackSend", "ru": "сообщение/блоки", "maturity": "L0" },
-    { "id": "SND-04", "type": "SND.TeamsSend", "group": "SND", "title": "TeamsSend", "ru": "канал/чат", "maturity": "L0" },
-    { "id": "SND-05", "type": "SND.WhatsAppSend", "group": "SND", "title": "WhatsAppSend", "ru": "Business Cloud API", "maturity": "L0" },
-    { "id": "SND-06", "type": "SND.SmsSend", "group": "SND", "title": "SmsSend", "ru": "через провайдера (Twilio и др.)", "maturity": "L0" },
-    { "id": "SND-07", "type": "SND.DiscordSend", "group": "SND", "title": "DiscordSend", "ru": "webhook/bot", "maturity": "L0" },
-    { "id": "SND-08", "type": "SND.WebPushNotify", "group": "SND", "title": "WebPushNotify", "ru": "SignalR/WebPush в браузер", "maturity": "L0" },
-    { "id": "SND-09", "type": "SND.MobilePush", "group": "SND", "title": "MobilePush", "ru": "FCM/APNs", "maturity": "L0" },
-    { "id": "RCV-01", "type": "RCV.EmailReceive", "group": "RCV", "title": "EmailReceive", "ru": "IMAP poll/IDLE → запуск сценария", "maturity": "L0" },
-    { "id": "RCV-02", "type": "RCV.EmailGraph", "group": "RCV", "title": "EmailGraph", "ru": "подписки Microsoft Graph", "maturity": "L0" },
-    { "id": "RCV-03", "type": "RCV.TelegramReceive", "group": "RCV", "title": "TelegramReceive", "ru": "webhook/long polling", "maturity": "L0" },
-    { "id": "RCV-04", "type": "RCV.SlackEvents", "group": "RCV", "title": "SlackEvents", "ru": "Events API", "maturity": "L0" },
-    { "id": "RCV-05", "type": "RCV.WhatsAppReceive", "group": "RCV", "title": "WhatsAppReceive", "ru": "входящий webhook", "maturity": "L0" },
-    { "id": "RCV-06", "type": "RCV.SmsReceive", "group": "RCV", "title": "SmsReceive", "ru": "входящие SMS", "maturity": "L0" },
-    { "id": "RCV-07", "type": "RCV.TeamsReceive", "group": "RCV", "title": "TeamsReceive", "ru": "bot webhook", "maturity": "L0" },
-    { "id": "RCV-08", "type": "RCV.HttpWebhook", "group": "RCV", "title": "HttpWebhook", "ru": "универсальный входящий вебхук", "maturity": "L0", "m1": true },
-    { "id": "NET-01", "type": "NET.HttpRequest", "group": "NET", "title": "HttpRequest", "ru": "REST: метод, заголовки, тело, auth", "maturity": "L0", "m1": true },
-    { "id": "NET-02", "type": "NET.SoapCall", "group": "NET", "title": "SoapCall", "ru": "SOAP/WSDL", "maturity": "L0" },
-    { "id": "NET-03", "type": "NET.GraphQL", "group": "NET", "title": "GraphQL", "ru": "query/mutation", "maturity": "L0" },
-    { "id": "NET-04", "type": "NET.HttpDownload", "group": "NET", "title": "HttpDownload", "ru": "скачивание с докачкой", "maturity": "L0" },
-    { "id": "NET-05", "type": "NET.FtpTransfer", "group": "NET", "title": "FtpTransfer", "ru": "FTP/FTPS up/down", "maturity": "L0" },
-    { "id": "NET-06", "type": "NET.SftpTransfer", "group": "NET", "title": "SftpTransfer", "ru": "SFTP/SCP", "maturity": "L0" },
-    { "id": "NET-07", "type": "NET.S3Object", "group": "NET", "title": "S3Object", "ru": "put/get/list, S3-совместимые", "maturity": "L0" },
-    { "id": "NET-08", "type": "NET.SmbCopy", "group": "NET", "title": "SmbCopy", "ru": "копирование через сетевые шары", "maturity": "L0" },
-    { "id": "NET-09", "type": "NET.TcpSocket", "group": "NET", "title": "TcpSocket", "ru": "сырой TCP/UDP обмен", "maturity": "L0" },
-    { "id": "NET-10", "type": "NET.WakeOnLan", "group": "NET", "title": "WakeOnLan", "ru": "пробуждение устройства", "maturity": "L0" },
-    { "id": "DB-01", "type": "DB.SqlQuery", "group": "DB", "title": "SqlQuery", "ru": "SELECT → items/dataset, параметризованный", "maturity": "L0", "m1": true },
-    { "id": "DB-02", "type": "DB.SqlExecute", "group": "DB", "title": "SqlExecute", "ru": "INSERT/UPDATE/DELETE/DDL, affected rows", "maturity": "L0", "m1": true },
-    { "id": "DB-03", "type": "DB.StoredProc", "group": "DB", "title": "StoredProc", "ru": "процедура, out-параметры, несколько result sets", "maturity": "L0" },
-    { "id": "DB-04", "type": "DB.BulkCopy", "group": "DB", "title": "BulkCopy", "ru": "массовая вставка (SqlBulkCopy/COPY/BULK INSERT)", "maturity": "L0" },
-    { "id": "DB-05", "type": "DB.DbTransaction", "group": "DB", "title": "DbTransaction", "ru": "контейнер begin/commit/rollback/savepoint, affinity", "maturity": "L0" },
-    { "id": "DB-06", "type": "DB.LookupCache", "group": "DB", "title": "LookupCache", "ru": "кэшируемый lookup (аналог SSIS Lookup)", "maturity": "L0" },
-    { "id": "DB-07", "type": "DB.MongoQuery", "group": "DB", "title": "MongoQuery", "ru": "CRUD/агрегации", "maturity": "L0" },
-    { "id": "DB-08", "type": "DB.RedisCache", "group": "DB", "title": "RedisCache", "ru": "get/set/incr/TTL", "maturity": "L0" },
-    { "id": "DB-09", "type": "DB.ExecuteScalar", "group": "DB", "title": "ExecuteScalar", "ru": "одно значение (count/exists/max)", "maturity": "L0", "m1": true },
-    { "id": "DB-10", "type": "DB.Upsert", "group": "DB", "title": "Upsert", "ru": "insert-or-update по ключу (MERGE/ON CONFLICT)", "maturity": "L0", "m1": true },
-    { "id": "DB-11", "type": "DB.DeleteRows", "group": "DB", "title": "DeleteRows", "ru": "удаление по условию, батчинг, dry-run", "maturity": "L0" },
-    { "id": "DB-12", "type": "DB.TableTruncate", "group": "DB", "title": "TableTruncate", "ru": "очистка таблицы с проверками и подтверждением", "maturity": "L0" },
-    { "id": "DB-13", "type": "DB.SchemaIntrospect", "group": "DB", "title": "SchemaIntrospect", "ru": "таблицы/колонки/индексы/FK/типы", "maturity": "L0" },
-    { "id": "DB-14", "type": "DB.TableExists", "group": "DB", "title": "TableExists", "ru": "проверка существования объекта (ветвление)", "maturity": "L0" },
-    { "id": "DB-15", "type": "DB.DbMigration", "group": "DB", "title": "DbMigration", "ru": "применение миграций (EF Core/DbUp), dry-run", "maturity": "L0" },
-    { "id": "DB-16", "type": "DB.BackupDatabase", "group": "DB", "title": "BackupDatabase", "ru": "бэкап (BACKUP/pg_dump) → BinaryStore", "maturity": "L0" },
-    { "id": "DB-17", "type": "DB.RestoreDatabase", "group": "DB", "title": "RestoreDatabase", "ru": "восстановление, окно/подтверждение", "maturity": "L0" },
-    { "id": "DB-18", "type": "DB.CopyTable", "group": "DB", "title": "CopyTable", "ru": "копирование таблицы между БД/серверами", "maturity": "L0" },
-    { "id": "DB-19", "type": "DB.SyncTables", "group": "DB", "title": "SyncTables", "ru": "синхронизация источник→приёмник (diff/upsert/delete, SCD1/2)", "maturity": "L0" },
-    { "id": "DB-20", "type": "DB.CdcRead", "group": "DB", "title": "CdcRead", "ru": "чтение изменений (CDC/Change Tracking/xmin) с курсором", "maturity": "L0" },
-    { "id": "DB-21", "type": "DB.ExplainPlan", "group": "DB", "title": "ExplainPlan", "ru": "план запроса, оценка стоимости", "maturity": "L0" },
-    { "id": "DB-22", "type": "DB.IndexMaintenance", "group": "DB", "title": "IndexMaintenance", "ru": "rebuild/reorganize/update statistics", "maturity": "L0" },
-    { "id": "DB-23", "type": "DB.DbHealthCheck", "group": "DB", "title": "DbHealthCheck", "ru": "доступность, лаг репликации, блокировки", "maturity": "L0" },
-    { "id": "DB-24", "type": "DB.AdvisoryLock", "group": "DB", "title": "AdvisoryLock", "ru": "распределённый лок (pg_advisory/sp_getapplock)", "maturity": "L0" },
-    { "id": "DB-25", "type": "DB.DeadlockRetry", "group": "DB", "title": "DeadlockRetry", "ru": "обёртка повтора при deadlock/serialization failure", "maturity": "L0" },
-    { "id": "DB-26", "type": "DB.BulkExport", "group": "DB", "title": "BulkExport", "ru": "выгрузка таблицы в CSV/Parquet (BCP/COPY TO)", "maturity": "L0" },
-    { "id": "DB-27", "type": "DB.JsonbQuery", "group": "DB", "title": "JsonbQuery", "ru": "JSONB/JSON-операции (PostgreSQL/MSSQL JSON)", "maturity": "L0" },
-    { "id": "DB-28", "type": "DB.FullTextSearch", "group": "DB", "title": "FullTextSearch", "ru": "полнотекстовый поиск", "maturity": "L0" },
-    { "id": "DB-29", "type": "DB.SequenceNext", "group": "DB", "title": "SequenceNext", "ru": "следующее значение последовательности/identity", "maturity": "L0" },
-    { "id": "DB-30", "type": "DB.ConnectionTest", "group": "DB", "title": "ConnectionTest", "ru": "проверка строки подключения/учётки", "maturity": "L0" },
-    { "id": "MQ-01", "type": "MQ.RabbitPublish", "group": "MQ", "title": "RabbitPublish", "ru": "публикация в exchange", "maturity": "L0" },
-    { "id": "MQ-02", "type": "MQ.RabbitConsume", "group": "MQ", "title": "RabbitConsume", "ru": "триггер из очереди", "maturity": "L0" },
-    { "id": "MQ-03", "type": "MQ.KafkaProduce", "group": "MQ", "title": "KafkaProduce", "ru": "продюсер", "maturity": "L0" },
-    { "id": "MQ-04", "type": "MQ.KafkaConsume", "group": "MQ", "title": "KafkaConsume", "ru": "консьюмер-триггер", "maturity": "L0" },
-    { "id": "MQ-05", "type": "MQ.MqttPublish", "group": "MQ", "title": "MqttPublish", "ru": "IoT-публикация", "maturity": "L0" },
-    { "id": "MQ-06", "type": "MQ.MqttSubscribe", "group": "MQ", "title": "MqttSubscribe", "ru": "IoT-триггер", "maturity": "L0" },
-    { "id": "TIM-01", "type": "TIM.CronTrigger", "group": "TIM", "title": "CronTrigger", "ru": "расписание cron с timezone", "maturity": "L0", "m1": true },
-    { "id": "TIM-02", "type": "TIM.IntervalTrigger", "group": "TIM", "title": "IntervalTrigger", "ru": "периодический запуск", "maturity": "L0" },
-    { "id": "TIM-03", "type": "TIM.ScheduleOnce", "group": "TIM", "title": "ScheduleOnce", "ru": "однократно в заданное время", "maturity": "L0" },
-    { "id": "TIM-04", "type": "TIM.BusinessCalendar", "group": "TIM", "title": "BusinessCalendar", "ru": "рабочие дни/праздники, ветвление", "maturity": "L0" },
-    { "id": "DOC-01", "type": "DOC.HtmlToPdf", "group": "DOC", "title": "HtmlToPdf", "ru": "рендер PDF из HTML/шаблона", "maturity": "L0" },
-    { "id": "DOC-02", "type": "DOC.PdfMergeSplit", "group": "DOC", "title": "PdfMergeSplit", "ru": "склейка/разбиение", "maturity": "L0" },
-    { "id": "DOC-03", "type": "DOC.PdfExtractText", "group": "DOC", "title": "PdfExtractText", "ru": "извлечение текста", "maturity": "L0" },
-    { "id": "DOC-04", "type": "DOC.PdfSign", "group": "DOC", "title": "PdfSign", "ru": "электронная подпись", "maturity": "L0" },
-    { "id": "DOC-05", "type": "DOC.Ocr", "group": "DOC", "title": "Ocr", "ru": "Tesseract/облачный OCR", "maturity": "L0" },
-    { "id": "DOC-06", "type": "DOC.ExcelRead", "group": "DOC", "title": "ExcelRead", "ru": "чтение xlsx", "maturity": "L0" },
-    { "id": "DOC-07", "type": "DOC.ExcelWrite", "group": "DOC", "title": "ExcelWrite", "ru": "запись xlsx", "maturity": "L0" },
-    { "id": "DOC-08", "type": "DOC.DocxTemplate", "group": "DOC", "title": "DocxTemplate", "ru": "mail-merge по шаблону", "maturity": "L0" },
-    { "id": "DOC-09", "type": "DOC.ImageConvert", "group": "DOC", "title": "ImageConvert", "ru": "resize/смена формата", "maturity": "L0" },
-    { "id": "DOC-10", "type": "DOC.Watermark", "group": "DOC", "title": "Watermark", "ru": "водяные знаки", "maturity": "L0" },
-    { "id": "DOC-11", "type": "DOC.QrGenerate", "group": "DOC", "title": "QrGenerate", "ru": "генерация QR", "maturity": "L0" },
-    { "id": "DOC-12", "type": "DOC.QrDecode", "group": "DOC", "title": "QrDecode", "ru": "распознавание QR", "maturity": "L0" },
-    { "id": "SEC-01", "type": "SEC.Hash", "group": "SEC", "title": "Hash", "ru": "SHA-256/512, HMAC", "maturity": "L0" },
-    { "id": "SEC-02", "type": "SEC.AesEncrypt", "group": "SEC", "title": "AesEncrypt", "ru": "шифрование", "maturity": "L0" },
-    { "id": "SEC-03", "type": "SEC.AesDecrypt", "group": "SEC", "title": "AesDecrypt", "ru": "расшифрование", "maturity": "L0" },
-    { "id": "SEC-04", "type": "SEC.RsaSign", "group": "SEC", "title": "RsaSign", "ru": "подпись", "maturity": "L0" },
-    { "id": "SEC-05", "type": "SEC.RsaVerify", "group": "SEC", "title": "RsaVerify", "ru": "проверка подписи", "maturity": "L0" },
-    { "id": "SEC-06", "type": "SEC.GetSecret", "group": "SEC", "title": "GetSecret", "ru": "Vault/KeyVault по ссылке", "maturity": "L0" },
-    { "id": "SEC-07", "type": "SEC.MaskData", "group": "SEC", "title": "MaskData", "ru": "маскирование ПДн/секретов", "maturity": "L0" },
-    { "id": "OPS-01", "type": "OPS.Log", "group": "OPS", "title": "Log", "ru": "запись в журнал с уровнем", "maturity": "L0", "m1": true },
-    { "id": "OPS-02", "type": "OPS.Metric", "group": "OPS", "title": "Metric", "ru": "счётчик/гейдж/гистограмма", "maturity": "L0" },
-    { "id": "OPS-03", "type": "OPS.AuditEvent", "group": "OPS", "title": "AuditEvent", "ru": "неизменяемый аудит-след", "maturity": "L0" },
-    { "id": "OPS-04", "type": "OPS.HealthCheck", "group": "OPS", "title": "HealthCheck", "ru": "проверка живости зависимости", "maturity": "L0" },
-    { "id": "OPS-05", "type": "OPS.OpsAlert", "group": "OPS", "title": "OpsAlert", "ru": "алерт дежурному, эскалация", "maturity": "L0" },
-    { "id": "INT-01", "type": "INT.FormTrigger", "group": "INT", "title": "FormTrigger", "ru": "динамическая форма, публичная подписанная ссылка, single-use token", "maturity": "L0" },
-    { "id": "INT-02", "type": "INT.ChatTrigger", "group": "INT", "title": "ChatTrigger", "ru": "чат-сессия, встраиваемый iframe-виджет, потоковый ответ", "maturity": "L0" },
-    { "id": "INT-03", "type": "INT.ChatMessage", "group": "INT", "title": "ChatMessage", "ru": "отправить сообщение/файл в чат-сессию", "maturity": "L0" },
-    { "id": "INT-04", "type": "INT.ChatMemory", "group": "INT", "title": "ChatMemory", "ru": "память диалога: buffer/summary/vector", "maturity": "L0" },
-    { "id": "INT-05", "type": "INT.ApprovalRequest", "group": "INT", "title": "ApprovalRequest", "ru": "карточка согласования с кнопками, quorum, возобновление по выбору", "maturity": "L0" }
+    {
+      "id": "FS-01",
+      "type": "FS.ReadFile",
+      "group": "FS",
+      "title": "ReadFile",
+      "ru": "чтение файла → binary",
+      "maturity": "L2",
+      "m1": true
+    },
+    {
+      "id": "FS-02",
+      "type": "FS.WriteFile",
+      "group": "FS",
+      "title": "WriteFile",
+      "ru": "запись из binary/текста",
+      "maturity": "L2",
+      "m1": true
+    },
+    {
+      "id": "FS-03",
+      "type": "FS.AppendFile",
+      "group": "FS",
+      "title": "AppendFile",
+      "ru": "дозапись в конец",
+      "maturity": "L0"
+    },
+    {
+      "id": "FS-04",
+      "type": "FS.CopyFile",
+      "group": "FS",
+      "title": "CopyFile",
+      "ru": "копирование, в т.ч. между шарами",
+      "maturity": "L2",
+      "m1": true
+    },
+    {
+      "id": "FS-05",
+      "type": "FS.MoveFile",
+      "group": "FS",
+      "title": "MoveFile",
+      "ru": "перемещение/переименование",
+      "maturity": "L0"
+    },
+    {
+      "id": "FS-06",
+      "type": "FS.DeleteFile",
+      "group": "FS",
+      "title": "DeleteFile",
+      "ru": "удаление (корзина/безвозвратно)",
+      "maturity": "L2",
+      "m1": true
+    },
+    {
+      "id": "FS-07",
+      "type": "FS.FileExists",
+      "group": "FS",
+      "title": "FileExists",
+      "ru": "проверка существования (ветвление)",
+      "maturity": "L0"
+    },
+    {
+      "id": "FS-08",
+      "type": "FS.ListFiles",
+      "group": "FS",
+      "title": "ListFiles",
+      "ru": "список по маске, рекурсия",
+      "maturity": "L2",
+      "m1": true
+    },
+    {
+      "id": "FS-09",
+      "type": "FS.CreateFolder",
+      "group": "FS",
+      "title": "CreateFolder",
+      "ru": "создание каталога",
+      "maturity": "L0"
+    },
+    {
+      "id": "FS-10",
+      "type": "FS.DeleteFolder",
+      "group": "FS",
+      "title": "DeleteFolder",
+      "ru": "удаление каталога",
+      "maturity": "L0"
+    },
+    {
+      "id": "FS-11",
+      "type": "FS.FileInfo",
+      "group": "FS",
+      "title": "FileInfo",
+      "ru": "размер, MIME, хэш, даты",
+      "maturity": "L0"
+    },
+    {
+      "id": "FS-12",
+      "type": "FS.WatchFolder",
+      "group": "FS",
+      "title": "WatchFolder",
+      "ru": "триггер: создание/изменение/удаление",
+      "maturity": "L0"
+    },
+    {
+      "id": "ZIP-01",
+      "type": "ZIP.CreateZip",
+      "group": "ZIP",
+      "title": "CreateZip",
+      "ru": "архив из файлов/папки",
+      "maturity": "L2",
+      "m1": true
+    },
+    {
+      "id": "ZIP-02",
+      "type": "ZIP.ExtractZip",
+      "group": "ZIP",
+      "title": "ExtractZip",
+      "ru": "распаковка",
+      "maturity": "L2",
+      "m1": true
+    },
+    {
+      "id": "ZIP-03",
+      "type": "ZIP.AddToZip",
+      "group": "ZIP",
+      "title": "AddToZip",
+      "ru": "добавить/обновить файлы в архиве",
+      "maturity": "L0"
+    },
+    {
+      "id": "ZIP-04",
+      "type": "ZIP.ZipPassword",
+      "group": "ZIP",
+      "title": "ZipPassword",
+      "ru": "архив с паролем AES-256",
+      "maturity": "L0"
+    },
+    {
+      "id": "ZIP-05",
+      "type": "ZIP.GzipCompress",
+      "group": "ZIP",
+      "title": "GzipCompress",
+      "ru": "сжатие файла/потока",
+      "maturity": "L0"
+    },
+    {
+      "id": "ZIP-06",
+      "type": "ZIP.GzipDecompress",
+      "group": "ZIP",
+      "title": "GzipDecompress",
+      "ru": "распаковка gzip",
+      "maturity": "L0"
+    },
+    {
+      "id": "ETL-01",
+      "type": "ETL.ReadCsv",
+      "group": "ETL",
+      "title": "ReadCsv",
+      "ru": "чтение CSV (кодировки, разделители)",
+      "maturity": "L2",
+      "m1": true
+    },
+    {
+      "id": "ETL-02",
+      "type": "ETL.WriteCsv",
+      "group": "ETL",
+      "title": "WriteCsv",
+      "ru": "запись CSV",
+      "maturity": "L2",
+      "m1": true
+    },
+    {
+      "id": "ETL-03",
+      "type": "ETL.ParseJson",
+      "group": "ETL",
+      "title": "ParseJson",
+      "ru": "разбор + JMESPath",
+      "maturity": "L2",
+      "m1": true
+    },
+    {
+      "id": "ETL-04",
+      "type": "ETL.BuildJson",
+      "group": "ETL",
+      "title": "BuildJson",
+      "ru": "сборка JSON по шаблону",
+      "maturity": "L2",
+      "m1": true
+    },
+    {
+      "id": "ETL-05",
+      "type": "ETL.ParseXml",
+      "group": "ETL",
+      "title": "ParseXml",
+      "ru": "разбор + XPath",
+      "maturity": "L0"
+    },
+    {
+      "id": "ETL-06",
+      "type": "ETL.XsltTransform",
+      "group": "ETL",
+      "title": "XsltTransform",
+      "ru": "XSLT-преобразование",
+      "maturity": "L0"
+    },
+    {
+      "id": "ETL-07",
+      "type": "ETL.MapFields",
+      "group": "ETL",
+      "title": "MapFields",
+      "ru": "маппинг полей между схемами",
+      "maturity": "L2",
+      "m1": true
+    },
+    {
+      "id": "ETL-08",
+      "type": "ETL.FilterRows",
+      "group": "ETL",
+      "title": "FilterRows",
+      "ru": "фильтрация items по выражению",
+      "maturity": "L2",
+      "m1": true
+    },
+    {
+      "id": "ETL-09",
+      "type": "ETL.SortRows",
+      "group": "ETL",
+      "title": "SortRows",
+      "ru": "сортировка",
+      "maturity": "L0"
+    },
+    {
+      "id": "ETL-10",
+      "type": "ETL.Aggregate",
+      "group": "ETL",
+      "title": "Aggregate",
+      "ru": "group by, sum/avg/count",
+      "maturity": "L0"
+    },
+    {
+      "id": "ETL-11",
+      "type": "ETL.JoinDatasets",
+      "group": "ETL",
+      "title": "JoinDatasets",
+      "ru": "inner/left/lookup join",
+      "maturity": "L0"
+    },
+    {
+      "id": "ETL-12",
+      "type": "ETL.UnionDatasets",
+      "group": "ETL",
+      "title": "UnionDatasets",
+      "ru": "объединение наборов",
+      "maturity": "L0"
+    },
+    {
+      "id": "ETL-13",
+      "type": "ETL.ConditionalSplit",
+      "group": "ETL",
+      "title": "ConditionalSplit",
+      "ru": "разделение потока по условиям",
+      "maturity": "L0"
+    },
+    {
+      "id": "ETL-14",
+      "type": "ETL.ValidateSchema",
+      "group": "ETL",
+      "title": "ValidateSchema",
+      "ru": "валидация JSON Schema + отбраковка",
+      "maturity": "L0"
+    },
+    {
+      "id": "ETL-15",
+      "type": "ETL.SetFields",
+      "group": "ETL",
+      "title": "SetFields",
+      "ru": "установка/переименование/удаление полей item",
+      "maturity": "L2",
+      "m1": true
+    },
+    {
+      "id": "ETL-16",
+      "type": "ETL.SplitOut",
+      "group": "ETL",
+      "title": "SplitOut",
+      "ru": "массив/поле → отдельные items",
+      "maturity": "L2",
+      "m1": true
+    },
+    {
+      "id": "ETL-17",
+      "type": "ETL.Limit",
+      "group": "ETL",
+      "title": "Limit",
+      "ru": "оставить первые N items",
+      "maturity": "L2",
+      "m1": true
+    },
+    {
+      "id": "ETL-18",
+      "type": "ETL.HtmlExtract",
+      "group": "ETL",
+      "title": "HtmlExtract",
+      "ru": "извлечение данных из HTML по CSS/XPath",
+      "maturity": "L0"
+    },
+    {
+      "id": "SCR-01",
+      "type": "SCR.CSharpScript",
+      "group": "SCR",
+      "title": "CSharpScript",
+      "ru": "Roslyn-скрипт в песочнице",
+      "maturity": "L0"
+    },
+    {
+      "id": "SCR-02",
+      "type": "SCR.JavaScript",
+      "group": "SCR",
+      "title": "JavaScript",
+      "ru": "Jint: на item или на все",
+      "maturity": "L2",
+      "m1": true
+    },
+    {
+      "id": "SCR-03",
+      "type": "SCR.Python",
+      "group": "SCR",
+      "title": "Python",
+      "ru": "sandbox-контейнер",
+      "maturity": "L2"
+    },
+    {
+      "id": "SCR-04",
+      "type": "SCR.PowerShell",
+      "group": "SCR",
+      "title": "PowerShell",
+      "ru": "скрипт/командлет",
+      "maturity": "L0"
+    },
+    {
+      "id": "SCR-05",
+      "type": "SCR.RunProcess",
+      "group": "SCR",
+      "title": "RunProcess",
+      "ru": "внешний exe: аргументы, stdout/stderr, exit code",
+      "maturity": "L2"
+    },
+    {
+      "id": "SCR-06",
+      "type": "SCR.Expression",
+      "group": "SCR",
+      "title": "Expression",
+      "ru": "вычисление выражения над контекстом",
+      "maturity": "L2",
+      "m1": true
+    },
+    {
+      "id": "FLW-01",
+      "type": "FLW.Start",
+      "group": "FLW",
+      "title": "Start",
+      "ru": "ручной запуск, входные параметры",
+      "maturity": "L2",
+      "m1": true
+    },
+    {
+      "id": "FLW-02",
+      "type": "FLW.Sequence",
+      "group": "FLW",
+      "title": "Sequence",
+      "ru": "контейнер-последовательность",
+      "maturity": "L0"
+    },
+    {
+      "id": "FLW-03",
+      "type": "FLW.IfElse",
+      "group": "FLW",
+      "title": "IfElse",
+      "ru": "условное ветвление",
+      "maturity": "L2",
+      "m1": true
+    },
+    {
+      "id": "FLW-04",
+      "type": "FLW.Switch",
+      "group": "FLW",
+      "title": "Switch",
+      "ru": "многовариантный выбор",
+      "maturity": "L2",
+      "m1": true
+    },
+    {
+      "id": "FLW-05",
+      "type": "FLW.ForEach",
+      "group": "FLW",
+      "title": "ForEach",
+      "ru": "цикл по items, параллелизм",
+      "maturity": "L2",
+      "m1": true
+    },
+    {
+      "id": "FLW-06",
+      "type": "FLW.While",
+      "group": "FLW",
+      "title": "While",
+      "ru": "цикл с условием",
+      "maturity": "L0"
+    },
+    {
+      "id": "FLW-07",
+      "type": "FLW.Parallel",
+      "group": "FLW",
+      "title": "Parallel",
+      "ru": "асинхронный fan-out ветвей",
+      "maturity": "L2",
+      "m1": true
+    },
+    {
+      "id": "FLW-08",
+      "type": "FLW.Join",
+      "group": "FLW",
+      "title": "Join",
+      "ru": "fan-in: wait all/any, слияние",
+      "maturity": "L2",
+      "m1": true
+    },
+    {
+      "id": "FLW-09",
+      "type": "FLW.SubWorkflow",
+      "group": "FLW",
+      "title": "SubWorkflow",
+      "ru": "вложенный сценарий (id + версия)",
+      "maturity": "L2",
+      "m1": true
+    },
+    {
+      "id": "FLW-10",
+      "type": "FLW.TryCatchFinally",
+      "group": "FLW",
+      "title": "TryCatchFinally",
+      "ru": "контейнер обработки ошибок",
+      "maturity": "L2",
+      "m1": true
+    },
+    {
+      "id": "FLW-11",
+      "type": "FLW.Retry",
+      "group": "FLW",
+      "title": "Retry",
+      "ru": "контейнер повтора группы блоков",
+      "maturity": "L2",
+      "m1": true
+    },
+    {
+      "id": "FLW-12",
+      "type": "FLW.Delay",
+      "group": "FLW",
+      "title": "Delay",
+      "ru": "пауза / ожидание до времени",
+      "maturity": "L2",
+      "m1": true
+    },
+    {
+      "id": "FLW-13",
+      "type": "FLW.WaitEvent",
+      "group": "FLW",
+      "title": "WaitEvent",
+      "ru": "внешний сигнал по вебхук-токену",
+      "maturity": "L2"
+    },
+    {
+      "id": "FLW-14",
+      "type": "FLW.BreakContinue",
+      "group": "FLW",
+      "title": "BreakContinue",
+      "ru": "управление циклом",
+      "maturity": "L0"
+    },
+    {
+      "id": "FLW-15",
+      "type": "FLW.Throw",
+      "group": "FLW",
+      "title": "Throw",
+      "ru": "явная ошибка с кодом",
+      "maturity": "L0"
+    },
+    {
+      "id": "FLW-16",
+      "type": "FLW.Compensate",
+      "group": "FLW",
+      "title": "Compensate",
+      "ru": "компенсация saga",
+      "maturity": "L0"
+    },
+    {
+      "id": "FLW-17",
+      "type": "FLW.Merge",
+      "group": "FLW",
+      "title": "Merge",
+      "ru": "append / byPosition / byKey / chooseBranch",
+      "maturity": "L2",
+      "m1": true
+    },
+    {
+      "id": "FLW-18",
+      "type": "FLW.SplitInBatches",
+      "group": "FLW",
+      "title": "SplitInBatches",
+      "ru": "обработка чанками, ветка «готово»",
+      "maturity": "L2",
+      "m1": true
+    },
+    {
+      "id": "FLW-19",
+      "type": "FLW.RemoveDuplicates",
+      "group": "FLW",
+      "title": "RemoveDuplicates",
+      "ru": "дедупликация items",
+      "maturity": "L0"
+    },
+    {
+      "id": "FLW-20",
+      "type": "FLW.RespondToWebhook",
+      "group": "FLW",
+      "title": "RespondToWebhook",
+      "ru": "ответ вызвавшему вебхуку",
+      "maturity": "L2",
+      "m1": true
+    },
+    {
+      "id": "FLW-21",
+      "type": "FLW.ErrorTrigger",
+      "group": "FLW",
+      "title": "ErrorTrigger",
+      "ru": "триггер сценария ошибок",
+      "maturity": "L2",
+      "m1": true
+    },
+    {
+      "id": "FLW-22",
+      "type": "FLW.NoOp",
+      "group": "FLW",
+      "title": "NoOp",
+      "ru": "пропуск/заглушка",
+      "maturity": "L2",
+      "m1": true
+    },
+    {
+      "id": "VAR-01",
+      "type": "VAR.SetVariable",
+      "group": "VAR",
+      "title": "SetVariable",
+      "ru": "установка переменной (scope: run/workflowStatic/project/env)",
+      "maturity": "L2",
+      "m1": true
+    },
+    {
+      "id": "VAR-02",
+      "type": "VAR.GetVariable",
+      "group": "VAR",
+      "title": "GetVariable",
+      "ru": "чтение переменной (scope)",
+      "maturity": "L2",
+      "m1": true
+    },
+    {
+      "id": "VAR-03",
+      "type": "VAR.AppendToList",
+      "group": "VAR",
+      "title": "AppendToList",
+      "ru": "накопление в список",
+      "maturity": "L0"
+    },
+    {
+      "id": "VAR-04",
+      "type": "VAR.Counter",
+      "group": "VAR",
+      "title": "Counter",
+      "ru": "инкремент/декремент",
+      "maturity": "L0"
+    },
+    {
+      "id": "AUN-01",
+      "type": "AUN.ValidateCredentials",
+      "group": "AUN",
+      "title": "ValidateCredentials",
+      "ru": "логин/пароль против БД/IdP",
+      "maturity": "L2"
+    },
+    {
+      "id": "AUN-02",
+      "type": "AUN.OAuth2ClientCredentials",
+      "group": "AUN",
+      "title": "OAuth2ClientCredentials",
+      "ru": "получение и кэш токена",
+      "maturity": "L2"
+    },
+    {
+      "id": "AUN-03",
+      "type": "AUN.OAuth2AuthCode",
+      "group": "AUN",
+      "title": "OAuth2AuthCode",
+      "ru": "код пользователя + refresh",
+      "maturity": "L2"
+    },
+    {
+      "id": "AUN-04",
+      "type": "AUN.OidcSso",
+      "group": "AUN",
+      "title": "OidcSso",
+      "ru": "вход через OIDC (Keycloak/Entra)",
+      "maturity": "L2"
+    },
+    {
+      "id": "AUN-05",
+      "type": "AUN.LdapAd",
+      "group": "AUN",
+      "title": "LdapAd",
+      "ru": "проверка в AD/LDAP",
+      "maturity": "L2"
+    },
+    {
+      "id": "AUN-06",
+      "type": "AUN.JwtIssue",
+      "group": "AUN",
+      "title": "JwtIssue",
+      "ru": "выпуск JWT",
+      "maturity": "L2"
+    },
+    {
+      "id": "AUN-07",
+      "type": "AUN.JwtValidate",
+      "group": "AUN",
+      "title": "JwtValidate",
+      "ru": "подпись, expiry, claims",
+      "maturity": "L2"
+    },
+    {
+      "id": "AUN-08",
+      "type": "AUN.ApiKey",
+      "group": "AUN",
+      "title": "ApiKey",
+      "ru": "проверка API-ключа",
+      "maturity": "L2"
+    },
+    {
+      "id": "AUN-09",
+      "type": "AUN.TotpMfa",
+      "group": "AUN",
+      "title": "TotpMfa",
+      "ru": "генерация/проверка OTP",
+      "maturity": "L2"
+    },
+    {
+      "id": "AUZ-01",
+      "type": "AUZ.CheckPermission",
+      "group": "AUZ",
+      "title": "CheckPermission",
+      "ru": "RBAC: право на операцию",
+      "maturity": "L2"
+    },
+    {
+      "id": "AUZ-02",
+      "type": "AUZ.CheckRole",
+      "group": "AUZ",
+      "title": "CheckRole",
+      "ru": "проверка роли",
+      "maturity": "L2"
+    },
+    {
+      "id": "AUZ-03",
+      "type": "AUZ.CheckPolicy",
+      "group": "AUZ",
+      "title": "CheckPolicy",
+      "ru": "ABAC: политики по атрибутам",
+      "maturity": "L2"
+    },
+    {
+      "id": "LLM-01",
+      "type": "LLM.ChatCompletion",
+      "group": "LLM",
+      "title": "ChatCompletion",
+      "ru": "промпт → ответ, любой провайдер",
+      "maturity": "L2"
+    },
+    {
+      "id": "LLM-02",
+      "type": "LLM.StructuredOutput",
+      "group": "LLM",
+      "title": "StructuredOutput",
+      "ru": "ответ строго по JSON-схеме",
+      "maturity": "L2"
+    },
+    {
+      "id": "LLM-03",
+      "type": "LLM.PromptTemplate",
+      "group": "LLM",
+      "title": "PromptTemplate",
+      "ru": "шаблон с переменными",
+      "maturity": "L2"
+    },
+    {
+      "id": "LLM-04",
+      "type": "LLM.Embeddings",
+      "group": "LLM",
+      "title": "Embeddings",
+      "ru": "векторизация текста",
+      "maturity": "L2"
+    },
+    {
+      "id": "LLM-05",
+      "type": "LLM.VectorUpsert",
+      "group": "LLM",
+      "title": "VectorUpsert",
+      "ru": "запись в векторную БД",
+      "maturity": "L2"
+    },
+    {
+      "id": "LLM-06",
+      "type": "LLM.VectorSearch",
+      "group": "LLM",
+      "title": "VectorSearch",
+      "ru": "поиск ближайших",
+      "maturity": "L2"
+    },
+    {
+      "id": "LLM-07",
+      "type": "LLM.RagQuery",
+      "group": "LLM",
+      "title": "RagQuery",
+      "ru": "retrieval + ответ с цитатами",
+      "maturity": "L2"
+    },
+    {
+      "id": "LLM-08",
+      "type": "LLM.AgentLoop",
+      "group": "LLM",
+      "title": "AgentLoop",
+      "ru": "tool-calling с лимитом шагов",
+      "maturity": "L2"
+    },
+    {
+      "id": "LLM-09",
+      "type": "LLM.McpToolCall",
+      "group": "LLM",
+      "title": "McpToolCall",
+      "ru": "вызов MCP-инструмента (платформа только MCP-клиент)",
+      "maturity": "L2"
+    },
+    {
+      "id": "LLM-10",
+      "type": "LLM.Summarize",
+      "group": "LLM",
+      "title": "Summarize",
+      "ru": "суммаризация",
+      "maturity": "L2"
+    },
+    {
+      "id": "LLM-11",
+      "type": "LLM.Translate",
+      "group": "LLM",
+      "title": "Translate",
+      "ru": "перевод",
+      "maturity": "L2"
+    },
+    {
+      "id": "LLM-12",
+      "type": "LLM.Classify",
+      "group": "LLM",
+      "title": "Classify",
+      "ru": "классификация",
+      "maturity": "L2"
+    },
+    {
+      "id": "LLM-13",
+      "type": "LLM.ExtractEntities",
+      "group": "LLM",
+      "title": "ExtractEntities",
+      "ru": "извлечение сущностей",
+      "maturity": "L2"
+    },
+    {
+      "id": "LLM-14",
+      "type": "LLM.Moderation",
+      "group": "LLM",
+      "title": "Moderation",
+      "ru": "модерация контента",
+      "maturity": "L2"
+    },
+    {
+      "id": "LLM-15",
+      "type": "LLM.SpeechToText",
+      "group": "LLM",
+      "title": "SpeechToText",
+      "ru": "распознавание речи",
+      "maturity": "L2"
+    },
+    {
+      "id": "LLM-16",
+      "type": "LLM.TextToSpeech",
+      "group": "LLM",
+      "title": "TextToSpeech",
+      "ru": "синтез речи",
+      "maturity": "L2"
+    },
+    {
+      "id": "HW-01",
+      "type": "HW.PrintFile",
+      "group": "HW",
+      "title": "PrintFile",
+      "ru": "печать PDF/RAW: принтер, лоток, дуплекс, копии",
+      "maturity": "L2"
+    },
+    {
+      "id": "HW-02",
+      "type": "HW.PrinterInfo",
+      "group": "HW",
+      "title": "PrinterInfo",
+      "ru": "список принтеров, статус, очередь",
+      "maturity": "L2"
+    },
+    {
+      "id": "HW-03",
+      "type": "HW.UsbList",
+      "group": "HW",
+      "title": "UsbList",
+      "ru": "универсальное перечисление USB (VID/PID)",
+      "maturity": "L2"
+    },
+    {
+      "id": "HW-04",
+      "type": "HW.UsbBulk",
+      "group": "HW",
+      "title": "UsbBulk",
+      "ru": "универсальный обмен: bulk/interrupt endpoints",
+      "maturity": "L2"
+    },
+    {
+      "id": "HW-05",
+      "type": "HW.UsbHid",
+      "group": "HW",
+      "title": "UsbHid",
+      "ru": "обмен с HID-устройствами",
+      "maturity": "L2"
+    },
+    {
+      "id": "HW-06",
+      "type": "HW.SerialPort",
+      "group": "HW",
+      "title": "SerialPort",
+      "ru": "COM/RS-232 чтение/запись",
+      "maturity": "L2"
+    },
+    {
+      "id": "HW-07",
+      "type": "HW.Scan",
+      "group": "HW",
+      "title": "Scan",
+      "ru": "сканирование TWAIN/WIA",
+      "maturity": "L2"
+    },
+    {
+      "id": "HW-08",
+      "type": "HW.BarcodeRead",
+      "group": "HW",
+      "title": "BarcodeRead",
+      "ru": "ввод со сканера штрихкодов",
+      "maturity": "L2"
+    },
+    {
+      "id": "HW-09",
+      "type": "HW.CameraCapture",
+      "group": "HW",
+      "title": "CameraCapture",
+      "ru": "снимок с камеры",
+      "maturity": "L2"
+    },
+    {
+      "id": "HW-10",
+      "type": "HW.SmartCard",
+      "group": "HW",
+      "title": "SmartCard",
+      "ru": "чтение смарт-карты/ридера",
+      "maturity": "L2"
+    },
+    {
+      "id": "SND-01",
+      "type": "SND.EmailSend",
+      "group": "SND",
+      "title": "EmailSend",
+      "ru": "SMTP: HTML, вложения",
+      "maturity": "L2",
+      "m1": true
+    },
+    {
+      "id": "SND-02",
+      "type": "SND.TelegramSend",
+      "group": "SND",
+      "title": "TelegramSend",
+      "ru": "сообщение/файл в чат",
+      "maturity": "L2",
+      "m1": true
+    },
+    {
+      "id": "SND-03",
+      "type": "SND.SlackSend",
+      "group": "SND",
+      "title": "SlackSend",
+      "ru": "сообщение/блоки",
+      "maturity": "L2"
+    },
+    {
+      "id": "SND-04",
+      "type": "SND.TeamsSend",
+      "group": "SND",
+      "title": "TeamsSend",
+      "ru": "канал/чат",
+      "maturity": "L2"
+    },
+    {
+      "id": "SND-05",
+      "type": "SND.WhatsAppSend",
+      "group": "SND",
+      "title": "WhatsAppSend",
+      "ru": "Business Cloud API",
+      "maturity": "L2"
+    },
+    {
+      "id": "SND-06",
+      "type": "SND.SmsSend",
+      "group": "SND",
+      "title": "SmsSend",
+      "ru": "через провайдера (Twilio и др.)",
+      "maturity": "L2"
+    },
+    {
+      "id": "SND-07",
+      "type": "SND.DiscordSend",
+      "group": "SND",
+      "title": "DiscordSend",
+      "ru": "webhook/bot",
+      "maturity": "L2"
+    },
+    {
+      "id": "SND-08",
+      "type": "SND.WebPushNotify",
+      "group": "SND",
+      "title": "WebPushNotify",
+      "ru": "SignalR/WebPush в браузер",
+      "maturity": "L2"
+    },
+    {
+      "id": "SND-09",
+      "type": "SND.MobilePush",
+      "group": "SND",
+      "title": "MobilePush",
+      "ru": "FCM/APNs",
+      "maturity": "L2"
+    },
+    {
+      "id": "RCV-01",
+      "type": "RCV.EmailReceive",
+      "group": "RCV",
+      "title": "EmailReceive",
+      "ru": "IMAP poll/IDLE → запуск сценария",
+      "maturity": "L2"
+    },
+    {
+      "id": "RCV-02",
+      "type": "RCV.EmailGraph",
+      "group": "RCV",
+      "title": "EmailGraph",
+      "ru": "подписки Microsoft Graph",
+      "maturity": "L2"
+    },
+    {
+      "id": "RCV-03",
+      "type": "RCV.TelegramReceive",
+      "group": "RCV",
+      "title": "TelegramReceive",
+      "ru": "webhook/long polling",
+      "maturity": "L2"
+    },
+    {
+      "id": "RCV-04",
+      "type": "RCV.SlackEvents",
+      "group": "RCV",
+      "title": "SlackEvents",
+      "ru": "Events API",
+      "maturity": "L2"
+    },
+    {
+      "id": "RCV-05",
+      "type": "RCV.WhatsAppReceive",
+      "group": "RCV",
+      "title": "WhatsAppReceive",
+      "ru": "входящий webhook",
+      "maturity": "L2"
+    },
+    {
+      "id": "RCV-06",
+      "type": "RCV.SmsReceive",
+      "group": "RCV",
+      "title": "SmsReceive",
+      "ru": "входящие SMS",
+      "maturity": "L2"
+    },
+    {
+      "id": "RCV-07",
+      "type": "RCV.TeamsReceive",
+      "group": "RCV",
+      "title": "TeamsReceive",
+      "ru": "bot webhook",
+      "maturity": "L2"
+    },
+    {
+      "id": "RCV-08",
+      "type": "RCV.HttpWebhook",
+      "group": "RCV",
+      "title": "HttpWebhook",
+      "ru": "универсальный входящий вебхук",
+      "maturity": "L2",
+      "m1": true
+    },
+    {
+      "id": "NET-01",
+      "type": "NET.HttpRequest",
+      "group": "NET",
+      "title": "HttpRequest",
+      "ru": "REST: метод, заголовки, тело, auth",
+      "maturity": "L2",
+      "m1": true
+    },
+    {
+      "id": "NET-02",
+      "type": "NET.SoapCall",
+      "group": "NET",
+      "title": "SoapCall",
+      "ru": "SOAP/WSDL",
+      "maturity": "L2"
+    },
+    {
+      "id": "NET-03",
+      "type": "NET.GraphQL",
+      "group": "NET",
+      "title": "GraphQL",
+      "ru": "query/mutation",
+      "maturity": "L2"
+    },
+    {
+      "id": "NET-04",
+      "type": "NET.HttpDownload",
+      "group": "NET",
+      "title": "HttpDownload",
+      "ru": "скачивание с докачкой",
+      "maturity": "L2"
+    },
+    {
+      "id": "NET-05",
+      "type": "NET.FtpTransfer",
+      "group": "NET",
+      "title": "FtpTransfer",
+      "ru": "FTP/FTPS up/down",
+      "maturity": "L2"
+    },
+    {
+      "id": "NET-06",
+      "type": "NET.SftpTransfer",
+      "group": "NET",
+      "title": "SftpTransfer",
+      "ru": "SFTP/SCP",
+      "maturity": "L2"
+    },
+    {
+      "id": "NET-07",
+      "type": "NET.S3Object",
+      "group": "NET",
+      "title": "S3Object",
+      "ru": "put/get/list, S3-совместимые",
+      "maturity": "L2"
+    },
+    {
+      "id": "NET-08",
+      "type": "NET.SmbCopy",
+      "group": "NET",
+      "title": "SmbCopy",
+      "ru": "копирование через сетевые шары",
+      "maturity": "L2"
+    },
+    {
+      "id": "NET-09",
+      "type": "NET.TcpSocket",
+      "group": "NET",
+      "title": "TcpSocket",
+      "ru": "сырой TCP/UDP обмен",
+      "maturity": "L2"
+    },
+    {
+      "id": "NET-10",
+      "type": "NET.WakeOnLan",
+      "group": "NET",
+      "title": "WakeOnLan",
+      "ru": "пробуждение устройства",
+      "maturity": "L2"
+    },
+    {
+      "id": "DB-01",
+      "type": "DB.SqlQuery",
+      "group": "DB",
+      "title": "SqlQuery",
+      "ru": "SELECT → items/dataset, параметризованный",
+      "maturity": "L2",
+      "m1": true
+    },
+    {
+      "id": "DB-02",
+      "type": "DB.SqlExecute",
+      "group": "DB",
+      "title": "SqlExecute",
+      "ru": "INSERT/UPDATE/DELETE/DDL, affected rows",
+      "maturity": "L2",
+      "m1": true
+    },
+    {
+      "id": "DB-03",
+      "type": "DB.StoredProc",
+      "group": "DB",
+      "title": "StoredProc",
+      "ru": "процедура, out-параметры, несколько result sets",
+      "maturity": "L2"
+    },
+    {
+      "id": "DB-04",
+      "type": "DB.BulkCopy",
+      "group": "DB",
+      "title": "BulkCopy",
+      "ru": "массовая вставка (SqlBulkCopy/COPY/BULK INSERT)",
+      "maturity": "L2"
+    },
+    {
+      "id": "DB-05",
+      "type": "DB.DbTransaction",
+      "group": "DB",
+      "title": "DbTransaction",
+      "ru": "контейнер begin/commit/rollback/savepoint, affinity",
+      "maturity": "L2"
+    },
+    {
+      "id": "DB-06",
+      "type": "DB.LookupCache",
+      "group": "DB",
+      "title": "LookupCache",
+      "ru": "кэшируемый lookup (аналог SSIS Lookup)",
+      "maturity": "L2"
+    },
+    {
+      "id": "DB-07",
+      "type": "DB.MongoQuery",
+      "group": "DB",
+      "title": "MongoQuery",
+      "ru": "CRUD/агрегации",
+      "maturity": "L2"
+    },
+    {
+      "id": "DB-08",
+      "type": "DB.RedisCache",
+      "group": "DB",
+      "title": "RedisCache",
+      "ru": "get/set/incr/TTL",
+      "maturity": "L2"
+    },
+    {
+      "id": "DB-09",
+      "type": "DB.ExecuteScalar",
+      "group": "DB",
+      "title": "ExecuteScalar",
+      "ru": "одно значение (count/exists/max)",
+      "maturity": "L2",
+      "m1": true
+    },
+    {
+      "id": "DB-10",
+      "type": "DB.Upsert",
+      "group": "DB",
+      "title": "Upsert",
+      "ru": "insert-or-update по ключу (MERGE/ON CONFLICT)",
+      "maturity": "L2",
+      "m1": true
+    },
+    {
+      "id": "DB-11",
+      "type": "DB.DeleteRows",
+      "group": "DB",
+      "title": "DeleteRows",
+      "ru": "удаление по условию, батчинг, dry-run",
+      "maturity": "L2"
+    },
+    {
+      "id": "DB-12",
+      "type": "DB.TableTruncate",
+      "group": "DB",
+      "title": "TableTruncate",
+      "ru": "очистка таблицы с проверками и подтверждением",
+      "maturity": "L2"
+    },
+    {
+      "id": "DB-13",
+      "type": "DB.SchemaIntrospect",
+      "group": "DB",
+      "title": "SchemaIntrospect",
+      "ru": "таблицы/колонки/индексы/FK/типы",
+      "maturity": "L2"
+    },
+    {
+      "id": "DB-14",
+      "type": "DB.TableExists",
+      "group": "DB",
+      "title": "TableExists",
+      "ru": "проверка существования объекта (ветвление)",
+      "maturity": "L2"
+    },
+    {
+      "id": "DB-15",
+      "type": "DB.DbMigration",
+      "group": "DB",
+      "title": "DbMigration",
+      "ru": "применение миграций (EF Core/DbUp), dry-run",
+      "maturity": "L2"
+    },
+    {
+      "id": "DB-16",
+      "type": "DB.BackupDatabase",
+      "group": "DB",
+      "title": "BackupDatabase",
+      "ru": "бэкап (BACKUP/pg_dump) → BinaryStore",
+      "maturity": "L2"
+    },
+    {
+      "id": "DB-17",
+      "type": "DB.RestoreDatabase",
+      "group": "DB",
+      "title": "RestoreDatabase",
+      "ru": "восстановление, окно/подтверждение",
+      "maturity": "L2"
+    },
+    {
+      "id": "DB-18",
+      "type": "DB.CopyTable",
+      "group": "DB",
+      "title": "CopyTable",
+      "ru": "копирование таблицы между БД/серверами",
+      "maturity": "L2"
+    },
+    {
+      "id": "DB-19",
+      "type": "DB.SyncTables",
+      "group": "DB",
+      "title": "SyncTables",
+      "ru": "синхронизация источник→приёмник (diff/upsert/delete, SCD1/2)",
+      "maturity": "L2"
+    },
+    {
+      "id": "DB-20",
+      "type": "DB.CdcRead",
+      "group": "DB",
+      "title": "CdcRead",
+      "ru": "чтение изменений (CDC/Change Tracking/xmin) с курсором",
+      "maturity": "L2"
+    },
+    {
+      "id": "DB-21",
+      "type": "DB.ExplainPlan",
+      "group": "DB",
+      "title": "ExplainPlan",
+      "ru": "план запроса, оценка стоимости",
+      "maturity": "L2"
+    },
+    {
+      "id": "DB-22",
+      "type": "DB.IndexMaintenance",
+      "group": "DB",
+      "title": "IndexMaintenance",
+      "ru": "rebuild/reorganize/update statistics",
+      "maturity": "L2"
+    },
+    {
+      "id": "DB-23",
+      "type": "DB.DbHealthCheck",
+      "group": "DB",
+      "title": "DbHealthCheck",
+      "ru": "доступность, лаг репликации, блокировки",
+      "maturity": "L2"
+    },
+    {
+      "id": "DB-24",
+      "type": "DB.AdvisoryLock",
+      "group": "DB",
+      "title": "AdvisoryLock",
+      "ru": "распределённый лок (pg_advisory/sp_getapplock)",
+      "maturity": "L2"
+    },
+    {
+      "id": "DB-25",
+      "type": "DB.DeadlockRetry",
+      "group": "DB",
+      "title": "DeadlockRetry",
+      "ru": "обёртка повтора при deadlock/serialization failure",
+      "maturity": "L2"
+    },
+    {
+      "id": "DB-26",
+      "type": "DB.BulkExport",
+      "group": "DB",
+      "title": "BulkExport",
+      "ru": "выгрузка таблицы в CSV/Parquet (BCP/COPY TO)",
+      "maturity": "L2"
+    },
+    {
+      "id": "DB-27",
+      "type": "DB.JsonbQuery",
+      "group": "DB",
+      "title": "JsonbQuery",
+      "ru": "JSONB/JSON-операции (PostgreSQL/MSSQL JSON)",
+      "maturity": "L2"
+    },
+    {
+      "id": "DB-28",
+      "type": "DB.FullTextSearch",
+      "group": "DB",
+      "title": "FullTextSearch",
+      "ru": "полнотекстовый поиск",
+      "maturity": "L2"
+    },
+    {
+      "id": "DB-29",
+      "type": "DB.SequenceNext",
+      "group": "DB",
+      "title": "SequenceNext",
+      "ru": "следующее значение последовательности/identity",
+      "maturity": "L2"
+    },
+    {
+      "id": "DB-30",
+      "type": "DB.ConnectionTest",
+      "group": "DB",
+      "title": "ConnectionTest",
+      "ru": "проверка строки подключения/учётки",
+      "maturity": "L2"
+    },
+    {
+      "id": "MQ-01",
+      "type": "MQ.RabbitPublish",
+      "group": "MQ",
+      "title": "RabbitPublish",
+      "ru": "публикация в exchange",
+      "maturity": "L2"
+    },
+    {
+      "id": "MQ-02",
+      "type": "MQ.RabbitConsume",
+      "group": "MQ",
+      "title": "RabbitConsume",
+      "ru": "триггер из очереди",
+      "maturity": "L2"
+    },
+    {
+      "id": "MQ-03",
+      "type": "MQ.KafkaProduce",
+      "group": "MQ",
+      "title": "KafkaProduce",
+      "ru": "продюсер",
+      "maturity": "L2"
+    },
+    {
+      "id": "MQ-04",
+      "type": "MQ.KafkaConsume",
+      "group": "MQ",
+      "title": "KafkaConsume",
+      "ru": "консьюмер-триггер",
+      "maturity": "L2"
+    },
+    {
+      "id": "MQ-05",
+      "type": "MQ.MqttPublish",
+      "group": "MQ",
+      "title": "MqttPublish",
+      "ru": "IoT-публикация",
+      "maturity": "L2"
+    },
+    {
+      "id": "MQ-06",
+      "type": "MQ.MqttSubscribe",
+      "group": "MQ",
+      "title": "MqttSubscribe",
+      "ru": "IoT-триггер",
+      "maturity": "L2"
+    },
+    {
+      "id": "TIM-01",
+      "type": "TIM.CronTrigger",
+      "group": "TIM",
+      "title": "CronTrigger",
+      "ru": "расписание cron с timezone",
+      "maturity": "L2",
+      "m1": true
+    },
+    {
+      "id": "TIM-02",
+      "type": "TIM.IntervalTrigger",
+      "group": "TIM",
+      "title": "IntervalTrigger",
+      "ru": "периодический запуск",
+      "maturity": "L0"
+    },
+    {
+      "id": "TIM-03",
+      "type": "TIM.ScheduleOnce",
+      "group": "TIM",
+      "title": "ScheduleOnce",
+      "ru": "однократно в заданное время",
+      "maturity": "L0"
+    },
+    {
+      "id": "TIM-04",
+      "type": "TIM.BusinessCalendar",
+      "group": "TIM",
+      "title": "BusinessCalendar",
+      "ru": "рабочие дни/праздники, ветвление",
+      "maturity": "L0"
+    },
+    {
+      "id": "DOC-01",
+      "type": "DOC.HtmlToPdf",
+      "group": "DOC",
+      "title": "HtmlToPdf",
+      "ru": "рендер PDF из HTML/шаблона",
+      "maturity": "L0"
+    },
+    {
+      "id": "DOC-02",
+      "type": "DOC.PdfMergeSplit",
+      "group": "DOC",
+      "title": "PdfMergeSplit",
+      "ru": "склейка/разбиение",
+      "maturity": "L0"
+    },
+    {
+      "id": "DOC-03",
+      "type": "DOC.PdfExtractText",
+      "group": "DOC",
+      "title": "PdfExtractText",
+      "ru": "извлечение текста",
+      "maturity": "L0"
+    },
+    {
+      "id": "DOC-04",
+      "type": "DOC.PdfSign",
+      "group": "DOC",
+      "title": "PdfSign",
+      "ru": "электронная подпись",
+      "maturity": "L0"
+    },
+    {
+      "id": "DOC-05",
+      "type": "DOC.Ocr",
+      "group": "DOC",
+      "title": "Ocr",
+      "ru": "Tesseract/облачный OCR",
+      "maturity": "L0"
+    },
+    {
+      "id": "DOC-06",
+      "type": "DOC.ExcelRead",
+      "group": "DOC",
+      "title": "ExcelRead",
+      "ru": "чтение xlsx",
+      "maturity": "L0"
+    },
+    {
+      "id": "DOC-07",
+      "type": "DOC.ExcelWrite",
+      "group": "DOC",
+      "title": "ExcelWrite",
+      "ru": "запись xlsx",
+      "maturity": "L0"
+    },
+    {
+      "id": "DOC-08",
+      "type": "DOC.DocxTemplate",
+      "group": "DOC",
+      "title": "DocxTemplate",
+      "ru": "mail-merge по шаблону",
+      "maturity": "L0"
+    },
+    {
+      "id": "DOC-09",
+      "type": "DOC.ImageConvert",
+      "group": "DOC",
+      "title": "ImageConvert",
+      "ru": "resize/смена формата",
+      "maturity": "L0"
+    },
+    {
+      "id": "DOC-10",
+      "type": "DOC.Watermark",
+      "group": "DOC",
+      "title": "Watermark",
+      "ru": "водяные знаки",
+      "maturity": "L0"
+    },
+    {
+      "id": "DOC-11",
+      "type": "DOC.QrGenerate",
+      "group": "DOC",
+      "title": "QrGenerate",
+      "ru": "генерация QR",
+      "maturity": "L0"
+    },
+    {
+      "id": "DOC-12",
+      "type": "DOC.QrDecode",
+      "group": "DOC",
+      "title": "QrDecode",
+      "ru": "распознавание QR",
+      "maturity": "L0"
+    },
+    {
+      "id": "SEC-01",
+      "type": "SEC.Hash",
+      "group": "SEC",
+      "title": "Hash",
+      "ru": "SHA-256/512, HMAC",
+      "maturity": "L0"
+    },
+    {
+      "id": "SEC-02",
+      "type": "SEC.AesEncrypt",
+      "group": "SEC",
+      "title": "AesEncrypt",
+      "ru": "шифрование",
+      "maturity": "L0"
+    },
+    {
+      "id": "SEC-03",
+      "type": "SEC.AesDecrypt",
+      "group": "SEC",
+      "title": "AesDecrypt",
+      "ru": "расшифрование",
+      "maturity": "L0"
+    },
+    {
+      "id": "SEC-04",
+      "type": "SEC.RsaSign",
+      "group": "SEC",
+      "title": "RsaSign",
+      "ru": "подпись",
+      "maturity": "L0"
+    },
+    {
+      "id": "SEC-05",
+      "type": "SEC.RsaVerify",
+      "group": "SEC",
+      "title": "RsaVerify",
+      "ru": "проверка подписи",
+      "maturity": "L0"
+    },
+    {
+      "id": "SEC-06",
+      "type": "SEC.GetSecret",
+      "group": "SEC",
+      "title": "GetSecret",
+      "ru": "Vault/KeyVault по ссылке",
+      "maturity": "L0"
+    },
+    {
+      "id": "SEC-07",
+      "type": "SEC.MaskData",
+      "group": "SEC",
+      "title": "MaskData",
+      "ru": "маскирование ПДн/секретов",
+      "maturity": "L0"
+    },
+    {
+      "id": "OPS-01",
+      "type": "OPS.Log",
+      "group": "OPS",
+      "title": "Log",
+      "ru": "запись в журнал с уровнем",
+      "maturity": "L2",
+      "m1": true
+    },
+    {
+      "id": "OPS-02",
+      "type": "OPS.Metric",
+      "group": "OPS",
+      "title": "Metric",
+      "ru": "счётчик/гейдж/гистограмма",
+      "maturity": "L0"
+    },
+    {
+      "id": "OPS-03",
+      "type": "OPS.AuditEvent",
+      "group": "OPS",
+      "title": "AuditEvent",
+      "ru": "неизменяемый аудит-след",
+      "maturity": "L2"
+    },
+    {
+      "id": "OPS-04",
+      "type": "OPS.HealthCheck",
+      "group": "OPS",
+      "title": "HealthCheck",
+      "ru": "проверка живости зависимости",
+      "maturity": "L0"
+    },
+    {
+      "id": "OPS-05",
+      "type": "OPS.OpsAlert",
+      "group": "OPS",
+      "title": "OpsAlert",
+      "ru": "алерт дежурному, эскалация",
+      "maturity": "L0"
+    },
+    {
+      "id": "INT-01",
+      "type": "INT.FormTrigger",
+      "group": "INT",
+      "title": "FormTrigger",
+      "ru": "динамическая форма, публичная подписанная ссылка, single-use token",
+      "maturity": "L2"
+    },
+    {
+      "id": "INT-02",
+      "type": "INT.ChatTrigger",
+      "group": "INT",
+      "title": "ChatTrigger",
+      "ru": "чат-сессия, встраиваемый iframe-виджет, потоковый ответ",
+      "maturity": "L2"
+    },
+    {
+      "id": "INT-03",
+      "type": "INT.ChatMessage",
+      "group": "INT",
+      "title": "ChatMessage",
+      "ru": "отправить сообщение/файл в чат-сессию",
+      "maturity": "L2"
+    },
+    {
+      "id": "INT-04",
+      "type": "INT.ChatMemory",
+      "group": "INT",
+      "title": "ChatMemory",
+      "ru": "память диалога: buffer/summary/vector",
+      "maturity": "L2"
+    },
+    {
+      "id": "INT-05",
+      "type": "INT.ApprovalRequest",
+      "group": "INT",
+      "title": "ApprovalRequest",
+      "ru": "карточка согласования с кнопками, quorum, возобновление по выбору",
+      "maturity": "L2"
+    }
   ]
 }
