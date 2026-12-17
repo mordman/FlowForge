@@ -107,7 +107,8 @@ public sealed record RunOptions(
     string? CorrelationId = null,
     IReadOnlyDictionary<string, object?>? Params = null,
     JsonObject? Trigger = null,
-    IReadOnlyList<Item>? InitialItems = null)
+    IReadOnlyList<Item>? InitialItems = null,
+    string? Environment = null)
 {
     public static RunOptions Default { get; } = new();
 }

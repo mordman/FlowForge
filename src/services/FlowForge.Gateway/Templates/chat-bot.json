@@ -1,0 +1,28 @@
+{
+  "schemaVersion": "1.0",
+  "metadata": {
+    "id": "chat-bot",
+    "name": "Чат-виджет: первая линия",
+    "description": "Сообщение пользователя → память диалога → ответ в чат",
+    "version": "1.0.0"
+  },
+  "graph": {
+    "nodes": [
+      { "id": "start", "type": "FLW.Start", "version": "1.0.0" },
+      { "id": "chat", "type": "INT.ChatTrigger", "version": "1.0.0",
+        "config": { "welcome": "Здравствуйте! Задайте вопрос." } },
+      { "id": "memory", "type": "INT.ChatMemory", "version": "1.0.0", "group": "context",
+        "config": { "mode": "buffer", "limit": 10 } },
+      { "id": "reply", "type": "INT.ChatMessage", "version": "1.0.0", "group": "context",
+        "config": { "text": "Спасибо! Я записал ваш вопрос в историю диалога." } }
+    ],
+    "edges": [
+      { "from": "start", "to": "chat" },
+      { "from": "chat", "to": "memory" },
+      { "from": "memory", "to": "reply" }
+    ],
+    "groups": [
+      { "id": "context", "title": "Контекст и ответ", "color": "#8250df", "concurrency": 1 }
+    ]
+  }
+}

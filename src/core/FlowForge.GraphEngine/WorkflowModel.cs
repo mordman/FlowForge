@@ -12,7 +12,9 @@ public sealed record WorkflowDefinition(
     WorkflowSettings Settings,
     IReadOnlyList<GraphNodeDef> Nodes,
     IReadOnlyList<GraphEdgeDef> Edges,
-    IReadOnlyList<EventHandlerRule> EventHandlers)
+    IReadOnlyList<EventHandlerRule> EventHandlers,
+    IReadOnlyDictionary<string, JsonObject>? Environments = null,
+    IReadOnlyList<ExecutionGroupDef>? Groups = null)
 {
     public string Id => Metadata.Id;
     public string Version => Metadata.Version;
@@ -29,7 +31,7 @@ public sealed record WorkflowDefinition(
         },
         ["params"] = new JsonArray([.. Params.Select(p => new JsonObject
         {
-            ["name"] = p.Name, ["type"] = p.Type, ["default"] = p.Default, ["required"] = p.Required,
+            ["name"] = p.Name, ["type"] = p.Type, ["default"] = p.Default?.DeepClone(), ["required"] = p.Required,
         })]),
         ["graph"] = new JsonObject
         {
@@ -40,12 +42,19 @@ public sealed record WorkflowDefinition(
             ["itemMode"] = n.ItemMode, ["onError"] = n.OnError, ["activation"] = n.Activation,
             ["missingBranchPolicy"] = n.MissingBranchPolicy, ["executeOnce"] = n.ExecuteOnce,
             ["checkpoint"] = n.Checkpoint, ["idempotencyKey"] = n.IdempotencyKey,
+            ["group"] = n.Group,
         })]),
             ["edges"] = new JsonArray([.. Edges.Select(e => new JsonObject
             {
                 ["from"] = e.From, ["to"] = e.To, ["type"] = e.Type, ["condition"] = e.Condition,
             })]),
+            ["groups"] = new JsonArray([.. (Groups ?? []).Select(g => new JsonObject
+            {
+                ["id"] = g.Id, ["title"] = g.Title, ["color"] = g.Color, ["concurrency"] = g.Concurrency,
+            })]),
         },
+        ["environments"] = Environments is null ? null : new JsonObject(
+            Environments.ToDictionary(kv => kv.Key, kv => kv.Value.DeepClone())),
     };
 
     public static WorkflowDefinition Parse(JsonObject json)
@@ -72,7 +81,8 @@ public sealed record WorkflowDefinition(
                 obj.Get<bool?>("executeOnce") ?? false,
                 obj.Get<bool?>("checkpoint") ?? false,
                 obj.Get<string>("idempotencyKey"),
-                ParsePolicies(obj["policies"]?.AsObject())));
+                ParsePolicies(obj["policies"]?.AsObject()),
+                obj.Get<string>("group")));
         }
 
         var edges = new List<GraphEdgeDef>();
@@ -111,7 +121,28 @@ public sealed record WorkflowDefinition(
                 h.Get<string>("event") ?? "",
                 h.Get<string>("action") ?? "",
                 h.Get<string>("workflowId") ?? "",
-                h["payload"]?.DeepClone().AsObject()))]);
+                h["payload"]?.DeepClone().AsObject()))],
+            ParseEnvironments(json["environments"]?.AsObject()),
+            [.. (graph["groups"]?.AsArray() ?? []).Select(g => g!.AsObject()).Select(g => new ExecutionGroupDef(
+                g.Get<string>("id") ?? throw new InvalidOperationException("DSL: group без id"),
+                g.Get<string>("title") ?? "",
+                g.Get<string>("color"),
+                g.Get<int?>("concurrency")))]);
+    }
+
+    /// <summary>§6: environments.dev/test/prod → переопределение дефолтов params.</summary>
+    private static IReadOnlyDictionary<string, JsonObject>? ParseEnvironments(JsonObject? environments)
+    {
+        if (environments is null || environments.Count == 0)
+            return null;
+        var result = new Dictionary<string, JsonObject>(StringComparer.Ordinal);
+        foreach (var (name, value) in environments)
+        {
+            if (value?.AsObject() is not { } overrides)
+                throw new InvalidOperationException($"DSL: environments.{name} должен быть объектом");
+            result[name] = overrides.DeepClone().AsObject();
+        }
+        return result;
     }
 
     private static BlockPolicies? ParsePolicies(JsonObject? policies) => policies is null ? null : new BlockPolicies(

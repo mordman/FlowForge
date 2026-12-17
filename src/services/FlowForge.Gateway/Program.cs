@@ -117,6 +117,111 @@ api.MapPost("/workflows", async (JsonObject body, IWorkflowRepository repo, Bloc
     return Results.Created($"/api/v1/workflows/{definition.Id}", new { definition.Id, definition.Version });
 });
 
+
+// 22-25. Окружения, Git-синк и шаблоны (§6, M2.5)
+var activeEnvironment = config["FlowForge:Environment"] ?? "dev";
+var syncDirectory = config["FlowForge:SyncDirectory"]
+    ?? Path.Combine(Path.GetTempPath(), "flowforge-sync");
+var jsonIndented = new JsonSerializerOptions { WriteIndented = true };
+
+static IReadOnlyList<(string Id, string Title, string Description, JsonObject Dsl)> LoadTemplates()
+    => [.. FlowForge.Gateway.Templates.List().Select(t => (t.Id, t.Title, t.Description, t.Dsl))];
+
+api.MapGet("/workflows/{id}/export", async (string id, IWorkflowRepository repo) =>
+{
+    if (await repo.GetAsync(id) is not { } definition)
+        return Results.NotFound(new { error = $"сценарий {id} не найден" });
+    var json = definition.ToJson().ToJsonString(jsonIndented);
+    return Results.File(
+        new MemoryStream(System.Text.Encoding.UTF8.GetBytes(json)),
+        "application/json", $"{id}.json");
+});
+
+api.MapPost("/workflows/import", async (
+    JsonObject body, IWorkflowRepository repo, BlockRegistry registry) =>
+{
+    var (definition, error) = ParseWorkflow(body, registry);
+    if (definition is null)
+        return Results.BadRequest(new { error });
+    await repo.SaveAsync(definition);
+    return Results.Created($"/api/v1/workflows/{definition.Id}",
+        new { definition.Id, definition.Version, environments = definition.Environments?.Count ?? 0 });
+});
+
+api.MapPost("/sync/export", async (IWorkflowRepository repo) =>
+{
+    Directory.CreateDirectory(syncDirectory);
+    var exported = 0;
+    foreach (var workflow in await repo.ListAsync())
+    {
+        var definition = await repo.GetAsync(workflow.Id);
+        if (definition is null)
+            continue;
+        await File.WriteAllTextAsync(
+            Path.Combine(syncDirectory, $"{definition.Id}.json"),
+            definition.ToJson().ToJsonString(jsonIndented));
+        exported++;
+    }
+    return Results.Ok(new { directory = syncDirectory, exported });
+});
+
+api.MapPost("/sync/import", async (IWorkflowRepository repo, BlockRegistry registry) =>
+{
+    if (!Directory.Exists(syncDirectory))
+        return Results.NotFound(new { error = $"синк-каталог {syncDirectory} не существует" });
+    var imported = new List<string>();
+    var failed = new List<string>();
+    foreach (var file in Directory.EnumerateFiles(syncDirectory, "*.json"))
+    {
+        try
+        {
+            var body = JsonNode.Parse(await File.ReadAllTextAsync(file))!.AsObject();
+            var (definition, error) = ParseWorkflow(body, registry);
+            if (definition is null)
+            {
+                failed.Add($"{Path.GetFileName(file)}: {error}");
+                continue;
+            }
+            await repo.SaveAsync(definition);
+            imported.Add(definition.Id);
+        }
+        catch (Exception ex)
+        {
+            failed.Add($"{Path.GetFileName(file)}: {ex.Message}");
+        }
+    }
+    return Results.Ok(new { directory = syncDirectory, imported, failed });
+});
+
+api.MapGet("/templates", () => Results.Ok(LoadTemplates().Select(t => new
+{
+    t.Id, t.Title, t.Description,
+    nodes = t.Dsl["graph"]!["nodes"]!.AsArray().Count,
+})));
+
+api.MapPost("/templates/{id}/instantiate", async (
+    string id, JsonObject body, IWorkflowRepository repo, BlockRegistry registry) =>
+{
+    var template = LoadTemplates().FirstOrDefault(t => t.Id == id);
+    if (template.Id is null)
+        return Results.NotFound(new { error = $"шаблон {id} не найден" });
+
+    var dsl = template.Dsl.DeepClone().AsObject();
+    var metadata = dsl["metadata"]!.AsObject();
+    metadata["id"] = body["id"]?.ToString()
+        ?? $"{id}-{Guid.NewGuid():N}"[..24];
+    if (body["name"]?.ToString() is { } name)
+        metadata["name"] = name;
+    metadata["description"] = $"Из шаблона {id}";
+
+    var (definition, error) = ParseWorkflow(dsl, registry);
+    if (definition is null)
+        return Results.BadRequest(new { error });
+    await repo.SaveAsync(definition);
+    return Results.Created($"/api/v1/workflows/{definition.Id}",
+        new { definition.Id, definition.Version, template = id });
+});
+
 api.MapGet("/workflows/{id}", async (string id, IWorkflowRepository repo) =>
     await repo.GetAsync(id) is { } definition
         ? Results.Ok(definition.ToJson())
@@ -158,7 +263,8 @@ api.MapPost("/runs", async (RunRequestDto dto, RunExecutor executor, IWorkflowRe
                 RunId: runId,
                 TenantId: dto.TenantId ?? "default",
                 UserId: dto.UserId ?? "",
-                Params: dto.Params));
+                Params: dto.Params,
+                Environment: dto.Environment ?? activeEnvironment));
         }
         catch
         {
@@ -455,7 +561,8 @@ public sealed record ProjectDto(string? Id, string Name, string? Description);
 public sealed record ActivateDto(string? Version);
 public sealed record RunRequestDto(
     string WorkflowId, string? TenantId, string? UserId,
-    Dictionary<string, object?>? Params);
+    Dictionary<string, object?>? Params,
+    string? Environment = null);
 public sealed record CredentialDto(
     string Kind, IReadOnlyDictionary<string, string> Fields);
 

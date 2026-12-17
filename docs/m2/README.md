@@ -19,7 +19,7 @@
 | **M2.3** | **OAuth2-брокер (§7) + AUN/AUZ**: IOAuth2TokenBroker/OAuth2TokenBroker — client_credentials + refresh_token grant'ы (Basic-auth как AUN), кэш по креду с ранним обновлением (60 с / половина lifetime), ротация refresh с write-back в хранилище; InMemoryCredentialHub.ResolveAsync обогащает OAuth2-креды accessToken; DI-регистрация. AUN/AUZ-блоки — в M2.2a | ✅ |
 | **M2.4a** | **Формы/согласования (§4.16) — движковое ожидание**: FLW-13 WaitEvent + INT-01 FormTrigger + INT-05 ApprovalRequest; SDK IFormTicketStore (HMAC-подписанные single-use токены); RunState.WaitingNode/WaitingEventKey + ResumeAsync(externalEvent); Gateway: GET/POST /forms, GET/POST /approvals, POST /runs/{id}/events. Чат-триггер INT-02/03/04 — M2.4b |
 | **M2.4b** | **Чаты (§4.16)**: INT-02 ChatTrigger (сообщение → запуск run) + INT-03 ChatMessage (сообщение/файл в сессию, потоковая публикация IChatNotifier) + INT-04 ChatMemory (buffer/summary/vector — локально); SDK IChatSessionStore/IChatNotifier + hashed-эмбеддинги; Gateway: /hubs/chat SignalR, /api/v1/chats/*, /widget iframe (без CDN); реестр 120 | ✅ |
-| M2.5 | Окружения + Git-синк, шаблоны, ExecutionGroups | ⬜ |
+| **M2.5** | **Окружения + Git-синк + шаблоны + ExecutionGroups (§6, §5.2)**: DSL environments (dev/test/prod — переопределение дефолтов params, RunOptions.Environment, run-параметры сильнее окружения); graph.groups + node.group — лимит параллельности группы (семафоры, шарятся с регионами контейнеров), title/color для редактора; Gateway: export/import DSL, /sync/export + /sync/import (Git-worktree каталог из конфига), 3 embedded-шаблона + /templates + instantiate | ✅ |
 
 ## Тестирование DB-блоков
 

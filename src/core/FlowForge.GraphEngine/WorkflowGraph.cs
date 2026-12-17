@@ -17,7 +17,8 @@ public sealed record GraphNodeDef(
     bool ExecuteOnce,
     bool Checkpoint,
     string? IdempotencyKey,
-    BlockPolicies? Policies)
+    BlockPolicies? Policies,
+    string? Group = null)
 {
     public bool IsTrigger => Type.StartsWith("TIM.", StringComparison.Ordinal)
         || Type is "INT.FormTrigger" or "INT.ChatTrigger"
@@ -26,6 +27,10 @@ public sealed record GraphNodeDef(
 }
 
 /// <summary>Ребро: From/To в форме "node" или "node:port"; data (items+активация) | control (§5.1).</summary>
+/// <summary>Группа исполнения (§5.2): заголовок/цвет для редактора,
+/// concurrency — общий лимит параллельных узлов группы.</summary>
+public sealed record ExecutionGroupDef(string Id, string Title, string? Color, int? Concurrency);
+
 public sealed record GraphEdgeDef(
     string From,
     string To,
@@ -41,8 +46,12 @@ public sealed class WorkflowGraph
 
     private readonly Dictionary<string, List<GraphEdgeDef>> _outEdges = [];
     private readonly Dictionary<string, List<GraphEdgeDef>> _inEdges = [];
+    public IReadOnlyList<ExecutionGroupDef> GroupDefs { get; private set; } = [];
 
-    public WorkflowGraph(IReadOnlyList<GraphNodeDef> nodes, IReadOnlyList<GraphEdgeDef> edges)
+    public WorkflowGraph(
+        IReadOnlyList<GraphNodeDef> nodes,
+        IReadOnlyList<GraphEdgeDef> edges,
+        IReadOnlyList<ExecutionGroupDef>? groups = null)
     {
         var duplicates = nodes.GroupBy(n => n.Id, StringComparer.Ordinal)
             .FirstOrDefault(g => g.Count() > 1);
@@ -50,6 +59,7 @@ public sealed class WorkflowGraph
             throw new InvalidOperationException($"WorkflowGraph: дубль id узла {duplicates.Key}");
 
         Nodes = nodes.ToDictionary(n => n.Id, StringComparer.Ordinal);
+        GroupDefs = groups ?? [];
         foreach (var id in Nodes.Keys)
         {
             _outEdges[id] = [];
