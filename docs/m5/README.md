@@ -9,6 +9,7 @@
 | **M5.1e** | FLW 6 (Sequence passthrough, While итератор-до-условия с maxIterations, BreakContinue порты break/continue/pass, Throw WorkflowException код+сообщение, Compensate регистрация в vars.__compensations, RemoveDuplicates по ключу), TIM 3 (IntervalTrigger nextRun, ScheduleOnce пора/не-пора, BusinessCalendar workdays/holidays ISO), SCR 2 (CSharpScript Roslyn 4.14 globals, PowerShell через Sandbox pwsh -Command); **runtime 192 → 202 — ЦЕЛЬ §17 «все 202 L2»** | ✅ |
 | **M5.2a** | Наблюдаемость §11: OpenTelemetry в Gateway (ActivitySource/Meter FlowForge.Blocks + AspNetCore; OTLP по OTEL_EXPORTER_OTLP_ENDPOINT), тесты эмиссии InMemory-экспортёром, стек as code: otel-collector+prometheus+grafana (docker-compose, дашборд 7 панелей: executions/errors rate, p95 duration, успех%, ретраи, таймауты, HTTP) | ✅ |
 | **M5.2** | L3-hardening: HA, наблюдаемость §11, безопасность §13 | ⬜ |
+| **M5.2b** | Безопасность §13 escape-тесты: Roslyn-блок без файлов/сети (References ограничены), allow-list метрик §11.3 (run.id/block.id запрещены), root-jail FS — покрыт LocalFileStorageTests (M5.1b) | ✅ |
 | **M5.3** | Нагрузка k6, chaos, Grafana as code, документация | ⬜ |
 
 Ограничения (честно): ValidateSchema — подмножество JSON Schema; полный CSS-рендер

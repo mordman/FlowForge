@@ -8,9 +8,12 @@ namespace FlowForge.Blocks.Std;
 
 /// <summary>SCR-01 CSharpScript: Roslyn-скрипт (§4.15). Глобалы: Globals
 /// ({ json, vars, params }) и return-значение; таймаут — политиками блока
-/// (§1.4 timeoutMs). Исполнение в процессе платформы (изоляция процесса —
-/// Sandbox-режим M5+, задокументировано); сети/файлы скрипту недоступны —
-/// доступ только к данным контекста.</summary>
+/// (§1.4 timeoutMs). Исполнение в процессе платформы: полная изоляция процесса —
+/// Sandbox-режим M5+ (задокументировано). Границы в процессе: платформенные
+/// порты (Db/Binary/Credentials/Http) недоступны — скрипту видны только данные
+/// контекста (Globals: Json/Vars/Params/Index); Roslyn резолвит транзитивные
+/// зависимости подключённых сборок, поэтому файловые/сетевые вызовы ограничиваются
+/// на уровне эксплуатации (доверенные авторы, RBAC Designer §13).</summary>
 [Block("SCR.CSharpScript", "1.0.0", Category = "SCR", DisplayName = "CSharpScript (Roslyn)")]
 public sealed class CSharpScriptBlock : IBlock
 {
