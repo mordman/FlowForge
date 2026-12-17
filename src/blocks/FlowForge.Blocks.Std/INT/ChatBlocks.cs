@@ -112,7 +112,9 @@ public sealed class ChatMemoryBlock : IBlock
             "mode": { "type": "string", "enum": ["buffer", "summary", "vector"], "default": "buffer" },
             "limit": { "type": "integer", "default": 10, "minimum": 1,
                        "title": "buffer: сообщений; summary: символов; vector: top-K" },
-            "query": { "type": "string", "title": "vector: запрос (выражение; иначе последнее сообщение)" }
+            "query": { "type": "string", "title": "vector: запрос (выражение; иначе последнее сообщение)" },
+            "credential": { "type": "string", "title": "cred:// для AI-эмбеддингов (иначе локальные)" },
+            "model": { "type": "string", "title": "Модель эмбеддингов (с credential)" }
           }
         }
         """));
@@ -163,10 +165,30 @@ public sealed class ChatMemoryBlock : IBlock
                     : history.LastOrDefault(m => m.Role == "user")?.Text
                       ?? throw new InvalidOperationException(
                           "INT.ChatMemory: для vector нужен config.query или сообщение user в истории");
-                var query = ChatTextEmbeddings.Embed(queryText);
-                items = history
-                    .Select(m => (Message: m, Score: ChatTextEmbeddings.Cosine(
-                        ChatTextEmbeddings.Embed(m.Text), query)))
+                Dictionary<ChatMessage, double[]> vectors;
+                double[] query;
+                if (ctx.Config.Get<string>("credential") is { } credential)
+                {
+                    // AI-эмбеддинги (M3.4): query + все тексты истории одним батчем
+                    var embeddingsModel = ctx.Config.Get<string>("model") ?? "text-embedding-3-small";
+                    var inputs = new List<string> { queryText };
+                    inputs.AddRange(history.Select(m => m.Text));
+                    var all = await LlmHttp.PostEmbeddingsAsync(ctx, TypeId, embeddingsModel, inputs, ct);
+                    query = all[0];
+                    vectors = [];
+                    for (var i = 0; i < history.Count; i++)
+                        vectors[history[i]] = all[i + 1];
+                }
+                else
+                {
+                    // локальный fallback: hashed-эмбеддинги без внешних вызовов
+                    query = ChatTextEmbeddings.Embed(queryText);
+                    vectors = history.ToDictionary(
+                        m => m, m => ChatTextEmbeddings.Embed(m.Text));
+                }
+                items = vectors
+                    .Select(pair => (Message: pair.Key, Score: ChatTextEmbeddings.Cosine(
+                        pair.Value, query)))
                     .Where(x => x.Score > 0)
                     .OrderByDescending(x => x.Score)
                     .Take(limit)
