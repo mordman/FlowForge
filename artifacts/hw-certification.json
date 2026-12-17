@@ -1,0 +1,87 @@
+{
+  "generatedAt": "2026-12-17T08:54:28.1223278+00:00",
+  "environment": "simulator",
+  "passed": true,
+  "blocks": [
+    {
+      "id": "HW-01",
+      "type": "HW.PrintFile",
+      "version": "1.0.0",
+      "gateway": "SimulatedHardwareGateway",
+      "passed": true,
+      "error": null
+    },
+    {
+      "id": "HW-02",
+      "type": "HW.PrinterInfo",
+      "version": "1.0.0",
+      "gateway": "SimulatedHardwareGateway",
+      "passed": true,
+      "error": null
+    },
+    {
+      "id": "HW-03",
+      "type": "HW.UsbList",
+      "version": "1.0.0",
+      "gateway": "SimulatedHardwareGateway",
+      "passed": true,
+      "error": null
+    },
+    {
+      "id": "HW-04",
+      "type": "HW.UsbBulk",
+      "version": "1.0.0",
+      "gateway": "SimulatedHardwareGateway",
+      "passed": true,
+      "error": null
+    },
+    {
+      "id": "HW-05",
+      "type": "HW.UsbHid",
+      "version": "1.0.0",
+      "gateway": "SimulatedHardwareGateway",
+      "passed": true,
+      "error": null
+    },
+    {
+      "id": "HW-06",
+      "type": "HW.SerialPort",
+      "version": "1.0.0",
+      "gateway": "SimulatedHardwareGateway",
+      "passed": true,
+      "error": null
+    },
+    {
+      "id": "HW-07",
+      "type": "HW.Scan",
+      "version": "1.0.0",
+      "gateway": "SimulatedHardwareGateway",
+      "passed": true,
+      "error": null
+    },
+    {
+      "id": "HW-08",
+      "type": "HW.BarcodeRead",
+      "version": "1.0.0",
+      "gateway": "SimulatedHardwareGateway",
+      "passed": true,
+      "error": null
+    },
+    {
+      "id": "HW-09",
+      "type": "HW.CameraCapture",
+      "version": "1.0.0",
+      "gateway": "SimulatedHardwareGateway",
+      "passed": true,
+      "error": null
+    },
+    {
+      "id": "HW-10",
+      "type": "HW.SmartCard",
+      "version": "1.0.0",
+      "gateway": "SimulatedHardwareGateway",
+      "passed": true,
+      "error": null
+    }
+  ]
+}

@@ -23,7 +23,7 @@ public sealed class RegistryAndInnValidatorTests
 
         var registry = provider.GetRequiredService<BlockRegistry>();
 
-        Assert.Equal(136, registry.List().Count);
+        Assert.Equal(146, registry.List().Count);   // 136 + HW 10 (M4.1)
         Assert.True(registry.Exists("ETL.ReadCsv"));
         Assert.True(registry.Exists("FLW.Merge"));
         Assert.True(registry.Exists("FS.ReadFile"));
@@ -32,6 +32,8 @@ public sealed class RegistryAndInnValidatorTests
         Assert.True(registry.Exists("DB.Upsert"));
         Assert.True(registry.Exists("FLW.ForEach"));
         Assert.True(registry.Exists("FLW.Retry"));
+        Assert.True(registry.Exists("HW.PrintFile"));   // M4.1
+        Assert.True(registry.Exists("HW.SmartCard"));
         Assert.True(registry.Exists("TIM.CronTrigger"));
         Assert.True(registry.Exists("OPS.AuditEvent"));
         Assert.True(registry.Exists("SCR.JavaScript"));

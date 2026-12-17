@@ -35,7 +35,8 @@ public sealed record BlockContext(
     IReadOnlyDictionary<string, object?>? Params = null,
     IChatSessionStore? Chat = null,
     IChatNotifier? ChatNotifier = null,
-    IVectorStore? Vectors = null)
+    IVectorStore? Vectors = null,
+    IHardwareGateway? Hardware = null)
 {
     /// <summary>Политики блока с безопасными значениями по умолчанию.</summary>
     public BlockPolicies EffectivePolicies => Policies ?? BlockPolicies.Default;

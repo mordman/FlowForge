@@ -3,6 +3,7 @@ bin/
 obj/
 out/
 artifacts/
+!artifacts/hw-certification.json   # §17 M4: сертификация HW — валидируется CI
 *.user
 *.suo
 .vs/

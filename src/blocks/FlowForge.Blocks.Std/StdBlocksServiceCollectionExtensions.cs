@@ -179,6 +179,20 @@ public static class StdBlocksServiceCollectionExtensions
         services.AddBlock<RetryBlock>();
         services.AddBlock<CronTriggerBlock>();
 
+        // HW (10) — §4 каталога, M4.1: доступ к аппаратуре через IHardwareGateway;
+        // dev-дефолт — симулятор, DeviceAgent-шлюз подменяет регистрацию в прод (M4.2)
+        services.TryAddSingleton<IHardwareGateway, SimulatedHardwareGateway>();
+        services.AddBlock<PrintFileBlock>();
+        services.AddBlock<PrinterInfoBlock>();
+        services.AddBlock<UsbListBlock>();
+        services.AddBlock<UsbBulkBlock>();
+        services.AddBlock<UsbHidBlock>();
+        services.AddBlock<SerialPortBlock>();
+        services.AddBlock<ScanBlock>();
+        services.AddBlock<BarcodeReadBlock>();
+        services.AddBlock<CameraCaptureBlock>();
+        services.AddBlock<SmartCardBlock>();
+
         services.TryAddSingleton<ISmtpClient, SystemNetSmtpClient>();
         return services.AddBlockRegistry();
     }

@@ -66,9 +66,36 @@ def validate_registry():
         (ok if passed else fail)(message)
 
 
+def validate_hw_certification():
+    print("== HW-сертификация (§17 M4) ==")
+    cert = json.loads((ROOT / "artifacts/hw-certification.json").read_text(encoding="utf-8"))
+    blocks = cert["blocks"]
+    ids = [b["id"] for b in blocks]
+
+    checks = [
+        (cert["environment"] == "simulator", "прогон против симулятора"),
+        (cert["passed"] is True, "итоговый passed = true"),
+        (len(blocks) == 10, f"блоков = {len(blocks)} = 10 (HW-01..10)"),
+        (ids == [f"HW-{i:02d}" for i in range(1, 11)], "порядок/номера HW-01..HW-10"),
+        (all(b["passed"] for b in blocks), "каждый блок прошёл"),
+        (all(b.get("error") is None for b in blocks), "ошибок нет"),
+        (all(b.get("version") == "1.0.0" and b.get("gateway") for b in blocks),
+         "версия и шлюз у каждого"),
+    ]
+    for passed, message in checks:
+        (ok if passed else fail)(message)
+
+    reg = json.loads((ROOT / "registry/block-catalog.json").read_text(encoding="utf-8"))
+    hw = {b["type"]: b for b in reg["blocks"] if b["group"] == "HW"}
+    matched = all(
+        b["type"] in hw and hw[b["type"]]["maturity"] == "L2" for b in blocks)
+    (ok if matched else fail)("типы совпадают с реестром, maturity = L2")
+
+
 if __name__ == "__main__":
     validate_schema_and_examples()
     validate_registry()
+    validate_hw_certification()
     print()
     if ERRORS:
         print(f"ИТОГ: {len(ERRORS)} ошибок")
