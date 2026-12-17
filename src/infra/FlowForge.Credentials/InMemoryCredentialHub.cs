@@ -9,7 +9,10 @@ namespace FlowForge.Credentials;
 /// никогда не возвращаются API — только JIT-резолв по ссылке cred://{id} в момент исполнения блока.
 /// Инстанс привязан к одному тенанту (multi-tenant хостинг и персистентность в PG — сервис в M1.3).
 /// </summary>
-public sealed class InMemoryCredentialHub(string tenantId = "default", CredentialHubOptions? options = null)
+public sealed class InMemoryCredentialHub(
+    string tenantId = "default",
+    CredentialHubOptions? options = null,
+    IOAuth2TokenBroker? tokenBroker = null)
     : ICredentialResolver
 {
     private const string RefPrefix = "cred://";
@@ -63,8 +66,10 @@ public sealed class InMemoryCredentialHub(string tenantId = "default", Credentia
         return Task.CompletedTask;
     }
 
-    /// <summary>JIT-резолв ссылки cred://{id} (§2, §7): значение появляется только здесь.</summary>
-    public Task<ResolvedCredential> ResolveAsync(string credentialRef, CancellationToken ct)
+    /// <summary>JIT-резолв ссылки cred://{id} (§2, §7): значение появляется только здесь.
+    /// Если у креда есть tokenUrl+clientId и настроен брокер — резолв обогащается
+    /// accessToken (§7 OAuth2-брокер); ротация refresh-токена пишется назад в хранилище.</summary>
+    public async Task<ResolvedCredential> ResolveAsync(string credentialRef, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(credentialRef)
             || !credentialRef.StartsWith(RefPrefix, StringComparison.Ordinal)
@@ -81,7 +86,28 @@ public sealed class InMemoryCredentialHub(string tenantId = "default", Credentia
 
         var json = AesGcmCipher.Decrypt(_masterKey, stored.Cipher);
         var fields = JsonSerializer.Deserialize<Dictionary<string, string>>(json) ?? [];
-        return Task.FromResult(new ResolvedCredential(credentialRef, stored.Kind, fields));
+
+        if (tokenBroker is not null
+            && fields.ContainsKey("tokenUrl") && fields.ContainsKey("clientId"))
+        {
+            var lease = await tokenBroker.ResolveTokenAsync(credentialRef, fields, ct);
+            fields["accessToken"] = lease.AccessToken;
+            if (lease.RefreshToken is { Length: > 0 }
+                && !string.Equals(fields.GetValueOrDefault("refreshToken"), lease.RefreshToken, StringComparison.Ordinal))
+            {
+                // ротация (§7): новый refresh-токен хранится только в хабе
+                fields["refreshToken"] = lease.RefreshToken;
+                lock (_store)
+                {
+                    _store[Key(id)] = new EncryptedCredential(
+                        id, stored.Kind,
+                        AesGcmCipher.Encrypt(_masterKey, JsonSerializer.Serialize(fields)),
+                        DateTimeOffset.UtcNow);
+                }
+            }
+        }
+
+        return new ResolvedCredential(credentialRef, stored.Kind, fields);
     }
 
     private string Key(string id) => tenantId + "/" + id;

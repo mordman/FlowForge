@@ -12,7 +12,9 @@ public static class CredentialHubServiceExtensions
         string tenantId = "default",
         CredentialHubOptions? options = null)
     {
-        services.TryAddSingleton(new InMemoryCredentialHub(tenantId, options));
+        services.TryAddSingleton<IOAuth2TokenBroker>(new OAuth2TokenBroker());
+        services.TryAddSingleton(sp => new InMemoryCredentialHub(
+            tenantId, options, sp.GetRequiredService<IOAuth2TokenBroker>()));
         services.TryAddSingleton<ICredentialResolver>(sp => sp.GetRequiredService<InMemoryCredentialHub>());
         return services;
     }
