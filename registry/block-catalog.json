@@ -306,7 +306,7 @@
       "group": "ETL",
       "title": "ParseXml",
       "ru": "разбор + XPath",
-      "maturity": "L0"
+      "maturity": "L2"
     },
     {
       "id": "ETL-06",
@@ -314,7 +314,7 @@
       "group": "ETL",
       "title": "XsltTransform",
       "ru": "XSLT-преобразование",
-      "maturity": "L0"
+      "maturity": "L2"
     },
     {
       "id": "ETL-07",
@@ -340,7 +340,7 @@
       "group": "ETL",
       "title": "SortRows",
       "ru": "сортировка",
-      "maturity": "L0"
+      "maturity": "L2"
     },
     {
       "id": "ETL-10",
@@ -348,7 +348,7 @@
       "group": "ETL",
       "title": "Aggregate",
       "ru": "group by, sum/avg/count",
-      "maturity": "L0"
+      "maturity": "L2"
     },
     {
       "id": "ETL-11",
@@ -356,7 +356,7 @@
       "group": "ETL",
       "title": "JoinDatasets",
       "ru": "inner/left/lookup join",
-      "maturity": "L0"
+      "maturity": "L2"
     },
     {
       "id": "ETL-12",
@@ -364,7 +364,7 @@
       "group": "ETL",
       "title": "UnionDatasets",
       "ru": "объединение наборов",
-      "maturity": "L0"
+      "maturity": "L2"
     },
     {
       "id": "ETL-13",
@@ -372,7 +372,7 @@
       "group": "ETL",
       "title": "ConditionalSplit",
       "ru": "разделение потока по условиям",
-      "maturity": "L0"
+      "maturity": "L2"
     },
     {
       "id": "ETL-14",
@@ -380,7 +380,7 @@
       "group": "ETL",
       "title": "ValidateSchema",
       "ru": "валидация JSON Schema + отбраковка",
-      "maturity": "L0"
+      "maturity": "L2"
     },
     {
       "id": "ETL-15",
@@ -415,7 +415,7 @@
       "group": "ETL",
       "title": "HtmlExtract",
       "ru": "извлечение данных из HTML по CSS/XPath",
-      "maturity": "L0"
+      "maturity": "L2"
     },
     {
       "id": "SCR-01",
@@ -682,7 +682,7 @@
       "group": "VAR",
       "title": "AppendToList",
       "ru": "накопление в список",
-      "maturity": "L0"
+      "maturity": "L2"
     },
     {
       "id": "VAR-04",
@@ -690,7 +690,7 @@
       "group": "VAR",
       "title": "Counter",
       "ru": "инкремент/декремент",
-      "maturity": "L0"
+      "maturity": "L2"
     },
     {
       "id": "AUN-01",

@@ -1,0 +1,15 @@
+# M5 — финальный этап (ТЗ §17: все 202 L2/L3, HA, наблюдаемость, безопасность, нагрузка, документация)
+
+| Срез | Состав | Статус |
+|---|---|---|
+| **M5.1a** | ETL 9 (ParseXml+XPath, XsltTransform, SortRows, Aggregate, JoinDatasets inner/left/lookup, UnionDatasets+dedupe, ConditionalSplit multi-port, ValidateSchema мини-JSON Schema, HtmlExtract CSS) + VAR 2 (AppendToList, Counter); runtime 148 → 159 | ✅ |
+| **M5.1b** | FS 7 + ZIP 4 (AppendFile, MoveFile, FileExists, CreateFolder, DeleteFolder, FileInfo, WatchFolder; AddToZip, ZipPassword AES-256, Gzip) | ⬜ |
+| **M5.1c** | SEC 7 + OPS 3 (Hash/HMAC, AES-GCM, RSA sign/verify, GetSecret, MaskData; Metric, HealthCheck, OpsAlert) | ⬜ |
+| **M5.1d** | DOC 12 (HtmlToPdf, PdfMergeSplit, PdfExtractText, PdfSign, Ocr, ExcelRead/Write, DocxTemplate, ImageConvert, Watermark, QrGenerate/Decode) | ⬜ |
+| **M5.1e** | FLW 6 + TIM 3 + SCR 2 (Sequence, While, BreakContinue, Throw, Compensate, RemoveDuplicates; IntervalTrigger, ScheduleOnce, BusinessCalendar; CSharpScript, PowerShell) | ⬜ |
+| **M5.2** | L3-hardening: HA, наблюдаемость §11, безопасность §13 | ⬜ |
+| **M5.3** | Нагрузка k6, chaos, Grafana as code, документация | ⬜ |
+
+Ограничения (честно): ValidateSchema — подмножество JSON Schema; полный CSS-рендер
+HTML→PDF и PAdES-подпись — по возможности инфраструктуры; tesseract/pwsh в песочнице
+нет — OCR через облачный провайдер, PowerShell через Sandbox-процесс (fake-HTTP тесты).

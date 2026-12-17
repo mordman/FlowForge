@@ -94,7 +94,7 @@ public sealed class BlockPackageLoaderTests
         var bytes = await File.ReadAllBytesAsync(Path.Combine(dir, entryAssembly));
         var checksum = Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
         if (corruptChecksum == true)
-            checksum = "0" + checksum[1..];
+            checksum = (checksum[0] == '0' ? '1' : '0') + checksum[1..];   // гарантированно другой первый символ
         using var hmac = new HMACSHA256(Encoding.UTF8.GetBytes(SigningKey));
         var signature = Convert.ToHexString(hmac.ComputeHash(
             Encoding.UTF8.GetBytes($"{packageId}|{version}|{checksum}"))).ToLowerInvariant();
