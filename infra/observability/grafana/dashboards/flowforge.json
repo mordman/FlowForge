@@ -1,0 +1,128 @@
+{
+  "title": "FlowForge — платформа сценариев",
+  "uid": "flowforge-main",
+  "schemaVersion": 39,
+  "time": {
+    "from": "now-3h",
+    "to": "now"
+  },
+  "refresh": "30s",
+  "tags": [
+    "flowforge",
+    "m5"
+  ],
+  "templating": {
+    "list": []
+  },
+  "panels": [
+    {
+      "type": "timeseries",
+      "title": "Исполнения блоков / мин (по outcome)",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 0
+      },
+      "targets": [
+        {
+          "expr": "sum by (outcome) (rate(flowforge_block_executions_total[5m])) * 60",
+          "legendFormat": "{{outcome}}"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Ошибки блоков / мин",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 0
+      },
+      "targets": [
+        {
+          "expr": "sum(rate(flowforge_block_errors_total[5m])) * 60",
+          "legendFormat": "errors"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Длительность блока p95, с",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 8
+      },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(flowforge_block_duration_bucket[5m])))",
+          "legendFormat": "p95"
+        }
+      ]
+    },
+    {
+      "type": "stat",
+      "title": "Успешность исполнений, %",
+      "gridPos": {
+        "h": 8,
+        "w": 6,
+        "x": 0,
+        "y": 16
+      },
+      "targets": [
+        {
+          "expr": "100 * (1 - sum(rate(flowforge_block_errors_total[5m])) / clamp_min(sum(rate(flowforge_block_executions_total[5m])), 1e-9))"
+        }
+      ]
+    },
+    {
+      "type": "stat",
+      "title": "Ретраев / мин",
+      "gridPos": {
+        "h": 8,
+        "w": 6,
+        "x": 6,
+        "y": 16
+      },
+      "targets": [
+        {
+          "expr": "sum(rate(flowforge_block_retries_total[5m])) * 60"
+        }
+      ]
+    },
+    {
+      "type": "stat",
+      "title": "Таймауты / мин",
+      "gridPos": {
+        "h": 8,
+        "w": 6,
+        "x": 12,
+        "y": 16
+      },
+      "targets": [
+        {
+          "expr": "sum(rate(flowforge_block_timeouts_total[5m])) * 60"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "HTTP-запросы Gateway / мин",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 24
+      },
+      "targets": [
+        {
+          "expr": "sum(rate(http_server_request_duration_seconds_count[5m])) * 60",
+          "legendFormat": "http"
+        }
+      ]
+    }
+  ]
+}
