@@ -14,7 +14,7 @@
 | **M3.2** | **Vector/Agent (5)**: LLM-05 VectorUpsert + LLM-06 VectorSearch (порт IVectorStore + in-memory, косинус), LLM-07 RagQuery (VectorSearch → контекст → ChatCompletion с цитатами), LLM-08 AgentLoop (tool-calling: tools = HTTP-endpoints, maxSteps, история шагов в item), LLM-09 McpToolCall (MCP-клиент, JSON-RPC 2.0: initialize → tools/call) | ✅ |
 | **M3.3** | **LLM-обёртки (7)**: LLM-10 Summarize, LLM-11 Translate, LLM-12 Classify, LLM-13 ExtractEntities, LLM-14 Moderation (системные промпты поверх ChatCompletion) + LLM-15 SpeechToText (multipart из IBinaryStore → текст), LLM-16 TextToSpeech (ответ → IBinaryStore ref) | ✅ |
 | **M3.4** | **ChatGateway-вынос (§8)**: чаты в отдельный сервис на контрактах SDK (IChatSessionStore/IChatNotifier), ArchUnitNET-слои; ChatMemory vector → IAICompletion-эмбеддинги (fallback hashed); Git-синк: remote-пуш? (по §6 — только если есть честный транспорт) | ✅ (кроме remote-пуша — см. M3.5) |
-| **M3.5** | Закрытие M3: §18-чек-лист, файл непрерывности | ⬜ |
+| **M3.5** | Закрытие M3: §18-чек-лист, файл непрерывности | ✅ |
 
 ## Решения
 
@@ -33,3 +33,12 @@
   (chat-triggers валидация, chat-runs запуск). ChatMemory vector: с config.credential —
   AI-эмбеддинги одним батчем (query+история), без — прежние hashed. Git-remote для синка
   не вошёл (честного транспорта в песочнице нет) — перенесён в M3.5-заметку.
+
+## Итог M3 (закрыт)
+
+- LLM-группа каталога — **16/16** (LLM-01..16, runtime L2); реестр **136** блоков.
+- sln **372/372** (9 проектов, +FlowForge.ChatGateway.Tests); CI runs #65–#72 — success.
+- Чаты — отдельный сервис **FlowForge.ChatGateway** (§8); движок Gateway — на контрактах SDK.
+- ChatMemory vector — AI-эмбеддинги (батч) с hashed-fallback; IVectorStore — контракт для Qdrant/PGVector (M4).
+- Git-remote для синка не реализован: честного транспорта в песочнице нет (локальный
+  Git-каталог-синк есть с M2.5); кандидаты на M4 при появлении целевого Git-хостинга.
