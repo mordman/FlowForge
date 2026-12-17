@@ -16,6 +16,7 @@ var builder = WebApplication.CreateBuilder(args);
 var config = builder.Configuration;
 
 builder.Services.AddHealthChecks();
+builder.Services.AddFlowForgeTelemetry();   // §11 M5.2a: OTel трейсы/метрики (OTLP по env)
 builder.Services.AddSignalR();
 builder.Services.AddCors(o => o.AddDefaultPolicy(p => p.AllowAnyHeader().AllowAnyMethod().AllowAnyOrigin()));
 
