@@ -1643,7 +1643,7 @@
       "group": "SEC",
       "title": "Hash",
       "ru": "SHA-256/512, HMAC",
-      "maturity": "L0"
+      "maturity": "L2"
     },
     {
       "id": "SEC-02",
@@ -1651,7 +1651,7 @@
       "group": "SEC",
       "title": "AesEncrypt",
       "ru": "шифрование",
-      "maturity": "L0"
+      "maturity": "L2"
     },
     {
       "id": "SEC-03",
@@ -1659,7 +1659,7 @@
       "group": "SEC",
       "title": "AesDecrypt",
       "ru": "расшифрование",
-      "maturity": "L0"
+      "maturity": "L2"
     },
     {
       "id": "SEC-04",
@@ -1667,7 +1667,7 @@
       "group": "SEC",
       "title": "RsaSign",
       "ru": "подпись",
-      "maturity": "L0"
+      "maturity": "L2"
     },
     {
       "id": "SEC-05",
@@ -1675,7 +1675,7 @@
       "group": "SEC",
       "title": "RsaVerify",
       "ru": "проверка подписи",
-      "maturity": "L0"
+      "maturity": "L2"
     },
     {
       "id": "SEC-06",
@@ -1683,7 +1683,7 @@
       "group": "SEC",
       "title": "GetSecret",
       "ru": "Vault/KeyVault по ссылке",
-      "maturity": "L0"
+      "maturity": "L2"
     },
     {
       "id": "SEC-07",
@@ -1691,7 +1691,7 @@
       "group": "SEC",
       "title": "MaskData",
       "ru": "маскирование ПДн/секретов",
-      "maturity": "L0"
+      "maturity": "L2"
     },
     {
       "id": "OPS-01",
@@ -1708,7 +1708,7 @@
       "group": "OPS",
       "title": "Metric",
       "ru": "счётчик/гейдж/гистограмма",
-      "maturity": "L0"
+      "maturity": "L2"
     },
     {
       "id": "OPS-03",
@@ -1724,7 +1724,7 @@
       "group": "OPS",
       "title": "HealthCheck",
       "ru": "проверка живости зависимости",
-      "maturity": "L0"
+      "maturity": "L2"
     },
     {
       "id": "OPS-05",
@@ -1732,7 +1732,7 @@
       "group": "OPS",
       "title": "OpsAlert",
       "ru": "алерт дежурному, эскалация",
-      "maturity": "L0"
+      "maturity": "L2"
     },
     {
       "id": "INT-01",
