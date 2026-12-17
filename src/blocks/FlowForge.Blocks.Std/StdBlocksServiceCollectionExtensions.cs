@@ -134,6 +134,10 @@ public static class StdBlocksServiceCollectionExtensions
         services.AddBlock<ChatTriggerBlock>();
         services.AddBlock<ChatMessageBlock>();
         services.AddBlock<ChatMemoryBlock>();
+        services.AddBlock<ChatCompletionBlock>();
+        services.AddBlock<StructuredOutputBlock>();
+        services.AddBlock<PromptTemplateBlock>();
+        services.AddBlock<EmbeddingsBlock>();
         services.TryAddSingleton<IMailInbox, MailKitImapInbox>();
         var brokers = new Dictionary<string, IMqBroker>(StringComparer.OrdinalIgnoreCase)
         {
