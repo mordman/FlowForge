@@ -54,6 +54,7 @@ builder.Services.AddSingleton<FlowForge.Blocks.IFormTicketStore>(
     sp => sp.GetRequiredService<InMemoryFormTicketStore>());
 builder.Services.AddSingleton<FlowForge.Blocks.IChatSessionStore, InMemoryChatSessions>();   // §4.16, M2.4b
 builder.Services.AddSingleton<FlowForge.Blocks.IChatNotifier, SignalRChatNotifier>();
+builder.Services.AddSingleton<FlowForge.Blocks.IVectorStore, InMemoryVectorStore>();   // M3.2
 builder.Services.AddSingleton<FlowForge.Blocks.IHttpClientFactory, ThrowingHttpFactory>();
 
 builder.Services.Replace(ServiceDescriptor.Singleton<IRunStore>(sp =>

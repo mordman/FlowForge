@@ -536,6 +536,7 @@ public sealed class RunExecutor(
             Http: services.GetRequiredService<IHttpClientFactory>(),
             Chat: services.GetService<IChatSessionStore>(),
             ChatNotifier: services.GetService<IChatNotifier>(),
+            Vectors: services.GetService<IVectorStore>(),
             Ct: CancellationToken.None,
             BlockType: def.Type,
             BlockVersion: def.Version,
