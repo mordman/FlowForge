@@ -71,6 +71,8 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "services", "services", "{58
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FlowForge.DeviceAgent.Tests", "..\tests\FlowForge.DeviceAgent.Tests\FlowForge.DeviceAgent.Tests.csproj", "{86AA83F7-FCAB-4017-A9FC-4513BD683B73}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FlowForge.Sandbox.Tests", "..\tests\FlowForge.Sandbox.Tests\FlowForge.Sandbox.Tests.csproj", "{F123E899-32EF-4177-94B7-DF5D7455B7AD}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -477,6 +479,18 @@ Global
 		{86AA83F7-FCAB-4017-A9FC-4513BD683B73}.Release|x64.Build.0 = Release|Any CPU
 		{86AA83F7-FCAB-4017-A9FC-4513BD683B73}.Release|x86.ActiveCfg = Release|Any CPU
 		{86AA83F7-FCAB-4017-A9FC-4513BD683B73}.Release|x86.Build.0 = Release|Any CPU
+		{F123E899-32EF-4177-94B7-DF5D7455B7AD}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{F123E899-32EF-4177-94B7-DF5D7455B7AD}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{F123E899-32EF-4177-94B7-DF5D7455B7AD}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{F123E899-32EF-4177-94B7-DF5D7455B7AD}.Debug|x64.Build.0 = Debug|Any CPU
+		{F123E899-32EF-4177-94B7-DF5D7455B7AD}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{F123E899-32EF-4177-94B7-DF5D7455B7AD}.Debug|x86.Build.0 = Debug|Any CPU
+		{F123E899-32EF-4177-94B7-DF5D7455B7AD}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{F123E899-32EF-4177-94B7-DF5D7455B7AD}.Release|Any CPU.Build.0 = Release|Any CPU
+		{F123E899-32EF-4177-94B7-DF5D7455B7AD}.Release|x64.ActiveCfg = Release|Any CPU
+		{F123E899-32EF-4177-94B7-DF5D7455B7AD}.Release|x64.Build.0 = Release|Any CPU
+		{F123E899-32EF-4177-94B7-DF5D7455B7AD}.Release|x86.ActiveCfg = Release|Any CPU
+		{F123E899-32EF-4177-94B7-DF5D7455B7AD}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
