@@ -1,0 +1,15 @@
+{
+  "generatedAt": "2026-12-17T09:43:14.426565+00:00",
+  "entries": [
+    {
+      "packageId": "acme.roundtrip",
+      "version": "2.1.0",
+      "publisher": "Acme",
+      "category": "external",
+      "status": "verified",
+      "checksum": "4557141cdcdd91f0b1af062aad1a561359518b8add709228cb174ecf4d9a2560",
+      "verifiedAt": "2026-12-17T09:43:14.42618+00:00",
+      "error": null
+    }
+  ]
+}
