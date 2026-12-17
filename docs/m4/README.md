@@ -3,7 +3,7 @@
 | Срез | Состав | Статус |
 |---|---|---|
 | **M4.1** | HW 10/10 L2: SDK-порт IHardwareGateway + SimulatedHardwareGateway (детерминированный), блоки HW-01..10, certification report `artifacts/hw-certification.json` (генерация `FF_GEN_HW_CERT=1`, CI-валидация) | ✅ |
-| **M4.2** | DeviceAgent (§8): reverse-tunnel SignalR /hubs/agent, регистрация устройств, affinity/failover, оффлайн-буфер + досылка + дедупликация commandId; AgentHardwareGateway в Gateway; Windows-драйверы — за IDeviceDriver (плагины, симулятор по умолчанию) | ⬜ |
+| **M4.2** | DeviceAgent (§8): reverse-tunnel SignalR /hubs/agent, AgentRegistry (device-affinity, failover, heartbeat-TTL, reconnect-замена), AgentCommandDispatcher (корреляция commandId, таймаут), AgentHardwareGateway (маршрутизация + слияние перечислений; режим FlowForge:HardwareMode=agent), сервис DeviceAgent (SignalR-клиент, регистрация инвентаря, heartbeat, AgentCommandProcessor: дедуп + оффлайн-буфер с досылкой); Windows-драйверы — за IHardwareGateway (симулятор по умолчанию) | ✅ |
 | **M4.3** | Sandbox-сервис: SCR-03 Python (subprocess python3 -I, таймаут, чистый env, лимит вывода; escape-тесты), SCR-05 RunProcess | ⬜ |
 | **M4.4** | Внешние пакеты (§5.4): manifest (packageId/version/permissions deny-by-default/checksum sha256/HMAC), загрузка в AssemblyLoadContext, маркет-реестр | ⬜ |
 | **M4.5** | Закрытие M4: §18-чеклист, docs/m4 итог, милстоун | ⬜ |

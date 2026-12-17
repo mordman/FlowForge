@@ -56,6 +56,10 @@ builder.Services.AddHttpClient();   // System.Net.Http.IHttpClientFactory для
 builder.Services.AddSingleton<FlowForge.Blocks.IChatSessionStore, HttpChatSessionStore>();   // §8, M3.4 → ChatGateway
 builder.Services.AddSingleton<FlowForge.Blocks.IChatNotifier, HttpChatNotifier>();
 builder.Services.AddSingleton<FlowForge.Blocks.IVectorStore, InMemoryVectorStore>();   // M3.2
+builder.Services.AddSingleton<AgentRegistry>();   // DeviceAgent-и (§8, M4.2): affinity/failover
+builder.Services.AddSingleton<IAgentCommandDispatcher, AgentCommandDispatcher>();
+if ((config["FlowForge:HardwareMode"] ?? "simulator") == "agent")   // §8: HW через DeviceAgent
+    builder.Services.Replace(ServiceDescriptor.Singleton<FlowForge.Blocks.IHardwareGateway, AgentHardwareGateway>());
 builder.Services.AddSingleton<FlowForge.Blocks.IHttpClientFactory, ThrowingHttpFactory>();
 
 builder.Services.Replace(ServiceDescriptor.Singleton<IRunStore>(sp =>
@@ -460,6 +464,7 @@ api.MapGet("/credentials", async (DbCredentialHub hub) =>
     Results.Ok(await hub.ListAsync()));
 
 app.MapHub<RunsHub>(RunsHub.Route);   // чаты: /hubs/chat — в FlowForge.ChatGateway
+app.MapHub<AgentHub>(AgentHub.Route);   // DeviceAgent reverse-tunnel (§8, M4.2)
 
 // M3.4 (§8): чаты — в сервисе FlowForge.ChatGateway; движок работает через
 // контракты SDK (HttpChatSessionStore/HttpChatNotifier). Внутренняя поверхность:
