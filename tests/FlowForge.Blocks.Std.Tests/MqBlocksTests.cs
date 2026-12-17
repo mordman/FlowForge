@@ -116,14 +116,15 @@ public sealed class MqBlocksTests
                 .WithDefaultEndpointPort(port)
                 .Build());
         await server.StartAsync();
-        await Task.Delay(500);   // сервер должен начать слушать до connect
+        await Task.Delay(800);   // сервер должен начать слушать до connect
         try
         {
             var broker = new MqttMqBroker("127.0.0.1", port);
 
             var consumer = Task.Run(() => broker.ConsumeAsync(
                 "sensors/#", null, 1, 8_000, CancellationToken.None));
-            await Task.Delay(300);   // подписка должна установиться до publish
+            await Task.Delay(2_000);   // подписка должна установиться до publish
+                                       // (под параллельной нагрузкой connect+subscribe дольше 300мс)
             await broker.PublishAsync(
                 new MqMessage("sensors/humidity", null, "{\"rh\": 55}", new Dictionary<string, string>()), CancellationToken.None);
             var messages = await consumer;

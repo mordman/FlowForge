@@ -100,4 +100,31 @@ internal static class LlmHttp
     }
 
     public static string Truncate(string s) => s.Length <= 200 ? s : s[..200] + "…";
+
+    public static string TrimCodeFence(string text)
+    {
+        var trimmed = text.Trim();
+        if (trimmed.StartsWith("```", StringComparison.Ordinal))
+        {
+            var firstLineEnd = trimmed.IndexOf('\n');
+            if (firstLineEnd >= 0 && trimmed.EndsWith("```", StringComparison.Ordinal))
+                trimmed = trimmed[(firstLineEnd + 1)..^3];
+        }
+        return trimmed;
+    }
+
+    public static bool TryParseJson(string text, out JsonObject? json)
+    {
+        try
+        {
+            json = JsonNode.Parse(text)?.AsObject();
+            return json is not null;
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            json = null;
+            return false;
+        }
+    }
+
 }

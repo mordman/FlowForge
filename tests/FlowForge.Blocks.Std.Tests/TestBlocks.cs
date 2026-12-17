@@ -16,7 +16,8 @@ internal static class TestBlocks
         IDbProviderFactory? db = null,
         IHttpClientFactory? http = null,
         IChatSessionStore? chats = null,
-        IChatNotifier? chatNotifier = null) => new(
+        IChatNotifier? chatNotifier = null,
+        IVectorStore? vectors = null) => new(
         RunId: "run-1",
         BlockId: blockId,
         TenantId: "t-test",
@@ -29,6 +30,7 @@ internal static class TestBlocks
         Http: http ?? new NullHttpClientFactory(),
         Chat: chats,
         ChatNotifier: chatNotifier,
+        Vectors: vectors,
         Ct: CancellationToken.None,
         BlockType: "TEST",
         WorkflowId: "wf-test");
