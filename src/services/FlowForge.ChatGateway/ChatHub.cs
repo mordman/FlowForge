@@ -1,10 +1,10 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
 
-namespace FlowForge.Gateway;
+namespace FlowForge.ChatGateway;
 
-/// <summary>/hubs/chat (§4.16): виджет подписывается на сессию группой chat-{id};
-/// сценарий публикует INT.ChatMessage через IChatNotifier — потоковый ответ.</summary>
+/// <summary>/hubs/chat (§4.16): подписка на сессию группой chat-{id}; сценарий
+/// публикует INT.ChatMessage через IChatNotifier (HTTP из Gateway) — потоковый ответ.</summary>
 [AllowAnonymous]
 public sealed class ChatHub : Hub
 {
@@ -19,7 +19,7 @@ public sealed class ChatHub : Hub
     }
 }
 
-/// <summary>Публикация сообщений чата в SignalR-группу сессии (ко-хост §8).</summary>
+/// <summary>Публикация сообщений чата в SignalR-группу сессии.</summary>
 public sealed class SignalRChatNotifier(IHubContext<ChatHub> hub) : FlowForge.Blocks.IChatNotifier
 {
     public Task PublishAsync(
