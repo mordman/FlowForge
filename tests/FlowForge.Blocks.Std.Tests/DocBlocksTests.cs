@@ -122,11 +122,11 @@ public sealed class DocBlocksTests
         var signature = (string?)signed.Ports["main"].Single().Json["signature"]!;
         Assert.NotEmpty(signature);
 
-        var verified = await new RsaVerifyBlock().ExecuteAsync(TestBlocks.Ctx(new JsonObject
-        { ["data"] = Convert.ToBase64String(binary.Bytes(pdfRef)), ["signatureField"] = "signature" },
-            items: [new Item(signed.Ports["main"].Single().Json.DeepClone().AsObject())]),
-            CancellationToken.None);
-        Assert.True((bool)verified.Ports["main"].Single().Json["signatureValid"]!);
+        // подпись построена по сырым PDF-байтам — сверяем напрямую (SEC.RsaVerify работает по строкам)
+        var valid = rsa.VerifyData(binary.Bytes(pdfRef), Convert.FromBase64String(signature),
+            System.Security.Cryptography.HashAlgorithmName.SHA256,
+            System.Security.Cryptography.RSASignaturePadding.Pkcs1);
+        Assert.True(valid);
     }
 
     private sealed class OcrHttp : FlowForge.Blocks.IHttpClientFactory

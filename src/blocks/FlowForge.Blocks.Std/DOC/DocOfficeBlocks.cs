@@ -233,6 +233,8 @@ public sealed class DocxTemplateBlock : IBlock
             json[targetField] = newRef;
             items.Add(new Item(json));
         }
+        if (items.Count == 0)   // действие с квитанцией
+            items.Add(new Item(new JsonObject { [targetField] = newRef }));
         return new BlockResult(new Dictionary<string, List<Item>> { ["main"] = items });
     }
 }
@@ -294,6 +296,13 @@ public sealed class ImageConvertBlock : IBlock
             json["height"] = image.Height;
             items.Add(new Item(json));
         }
+        if (items.Count == 0)   // действие с квитанцией
+            items.Add(new Item(new JsonObject
+            {
+                [targetField] = newRef,
+                ["width"] = image.Width,
+                ["height"] = image.Height,
+            }));
         return new BlockResult(new Dictionary<string, List<Item>> { ["main"] = items });
     }
 }
@@ -350,6 +359,8 @@ public sealed class WatermarkBlock : IBlock
             json[targetField] = newRef;
             items.Add(new Item(json));
         }
+        if (items.Count == 0)   // действие с квитанцией
+            items.Add(new Item(new JsonObject { [targetField] = newRef }));
         return new BlockResult(new Dictionary<string, List<Item>> { ["main"] = items });
     }
 }
@@ -395,6 +406,8 @@ public sealed class QrGenerateBlock : IBlock
             json["text"] = text;
             items.Add(new Item(json));
         }
+        if (items.Count == 0)   // действие с квитанцией
+            items.Add(new Item(new JsonObject { [targetField] = fileRef, ["text"] = text }));
         return new BlockResult(new Dictionary<string, List<Item>> { ["main"] = items });
     }
 }
@@ -455,6 +468,8 @@ public sealed class QrDecodeBlock : IBlock
             json[targetField] = result.Text;
             items.Add(new Item(json));
         }
+        if (items.Count == 0)   // действие с квитанцией
+            items.Add(new Item(new JsonObject { [targetField] = result.Text }));
         return new BlockResult(new Dictionary<string, List<Item>> { ["main"] = items });
     }
 }

@@ -66,6 +66,8 @@ public sealed class HtmlToPdfBlock : IBlock
             json[targetField] = fileRef;
             items.Add(new Item(json));
         }
+        if (items.Count == 0)   // действие с квитанцией: пустой вход → синтетический item
+            items.Add(new Item(new JsonObject { [targetField] = fileRef }));
         return new BlockResult(new Dictionary<string, List<Item>> { ["main"] = items });
     }
 
@@ -373,6 +375,8 @@ public sealed class OcrBlock : IBlock
             json[targetField] = text;
             items.Add(new Item(json));
         }
+        if (items.Count == 0)   // действие с квитанцией
+            items.Add(new Item(new JsonObject { [targetField] = text, ["fileRef"] = fileRef }));
         return new BlockResult(new Dictionary<string, List<Item>> { ["main"] = items });
     }
 }
