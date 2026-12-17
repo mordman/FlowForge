@@ -20,7 +20,7 @@ public sealed record GraphNodeDef(
     BlockPolicies? Policies)
 {
     public bool IsTrigger => Type.StartsWith("TIM.", StringComparison.Ordinal)
-        || Type == "INT.FormTrigger"
+        || Type is "INT.FormTrigger" or "INT.ChatTrigger"
         || Type.StartsWith("RCV.", StringComparison.Ordinal)
         || Type is "FLW.Start" or "FLW.ErrorTrigger";
 }
