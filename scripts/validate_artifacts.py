@@ -95,7 +95,7 @@ def validate_runtime_maturity():
     in_catalog = types & {b["type"] for b in reg["blocks"]}
 
     checks = [
-        (runtime["count"] == len(types) == 192, f"runtime = {len(types)} = 192"),
+        (runtime["count"] == len(types) == 203, f"runtime = {len(types)} = 203"),
         (l2 == in_catalog, "L2-множество совпадает с runtime-составом"),
         (len(l2) == len(in_catalog), f"L2 = {len(l2)}"),
         (len(types - {b['type'] for b in reg['blocks']}) <= 1, "вне каталога — только CUSTOM-пример"),
