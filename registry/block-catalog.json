@@ -137,7 +137,7 @@
       "group": "FS",
       "title": "AppendFile",
       "ru": "дозапись в конец",
-      "maturity": "L0"
+      "maturity": "L2"
     },
     {
       "id": "FS-04",
@@ -154,7 +154,7 @@
       "group": "FS",
       "title": "MoveFile",
       "ru": "перемещение/переименование",
-      "maturity": "L0"
+      "maturity": "L2"
     },
     {
       "id": "FS-06",
@@ -171,7 +171,7 @@
       "group": "FS",
       "title": "FileExists",
       "ru": "проверка существования (ветвление)",
-      "maturity": "L0"
+      "maturity": "L2"
     },
     {
       "id": "FS-08",
@@ -188,7 +188,7 @@
       "group": "FS",
       "title": "CreateFolder",
       "ru": "создание каталога",
-      "maturity": "L0"
+      "maturity": "L2"
     },
     {
       "id": "FS-10",
@@ -196,7 +196,7 @@
       "group": "FS",
       "title": "DeleteFolder",
       "ru": "удаление каталога",
-      "maturity": "L0"
+      "maturity": "L2"
     },
     {
       "id": "FS-11",
@@ -204,7 +204,7 @@
       "group": "FS",
       "title": "FileInfo",
       "ru": "размер, MIME, хэш, даты",
-      "maturity": "L0"
+      "maturity": "L2"
     },
     {
       "id": "FS-12",
@@ -212,7 +212,7 @@
       "group": "FS",
       "title": "WatchFolder",
       "ru": "триггер: создание/изменение/удаление",
-      "maturity": "L0"
+      "maturity": "L2"
     },
     {
       "id": "ZIP-01",
@@ -238,7 +238,7 @@
       "group": "ZIP",
       "title": "AddToZip",
       "ru": "добавить/обновить файлы в архиве",
-      "maturity": "L0"
+      "maturity": "L2"
     },
     {
       "id": "ZIP-04",
@@ -246,7 +246,7 @@
       "group": "ZIP",
       "title": "ZipPassword",
       "ru": "архив с паролем AES-256",
-      "maturity": "L0"
+      "maturity": "L2"
     },
     {
       "id": "ZIP-05",
@@ -254,7 +254,7 @@
       "group": "ZIP",
       "title": "GzipCompress",
       "ru": "сжатие файла/потока",
-      "maturity": "L0"
+      "maturity": "L2"
     },
     {
       "id": "ZIP-06",
@@ -262,7 +262,7 @@
       "group": "ZIP",
       "title": "GzipDecompress",
       "ru": "распаковка gzip",
-      "maturity": "L0"
+      "maturity": "L2"
     },
     {
       "id": "ETL-01",
