@@ -23,7 +23,7 @@ public sealed class RegistryAndInnValidatorTests
 
         var registry = provider.GetRequiredService<BlockRegistry>();
 
-        Assert.Equal(148, registry.List().Count);   // 136 + HW 10 (M4.1) + SCR.Python/RunProcess (M4.3)
+        Assert.Equal(159, registry.List().Count);   // M4: 148 + M5.1a: ETL 9 + VAR 2
 
         // артефакт runtime-состава (генерация FF_GEN_RUNTIME=1): CI сверяет L2-множество реестра
         if (Environment.GetEnvironmentVariable("FF_GEN_RUNTIME") == "1")

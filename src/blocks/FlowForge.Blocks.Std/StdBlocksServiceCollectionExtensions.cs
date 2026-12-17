@@ -197,6 +197,19 @@ public static class StdBlocksServiceCollectionExtensions
         services.AddBlock<PythonBlock>();
         services.AddBlock<RunProcessBlock>();
 
+        // ETL (9) + VAR (2) — §4.3/§4.6, M5.1a
+        services.AddBlock<ParseXmlBlock>();
+        services.AddBlock<XsltTransformBlock>();
+        services.AddBlock<SortRowsBlock>();
+        services.AddBlock<AggregateBlock>();
+        services.AddBlock<JoinDatasetsBlock>();
+        services.AddBlock<UnionDatasetsBlock>();
+        services.AddBlock<ConditionalSplitBlock>();
+        services.AddBlock<ValidateSchemaBlock>();
+        services.AddBlock<HtmlExtractBlock>();
+        services.AddBlock<AppendToListBlock>();
+        services.AddBlock<CounterBlock>();
+
         services.TryAddSingleton<ISmtpClient, SystemNetSmtpClient>();
         return services.AddBlockRegistry();
     }
