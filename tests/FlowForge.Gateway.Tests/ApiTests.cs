@@ -163,7 +163,14 @@ public sealed class ApiTests
 
         var started = await PostAsync(client, "/api/v1/runs", new { workflowId = "wf-cancel" });
         var runId = (string)started["runId"]!;
-        await Task.Delay(400);   // run стартует и входит в Delay
+        // ждём фактической фиксации run (202 + фон): на нагруженном раннере
+        // фиксированная пауза гонится с записью run — cancel мог прийти раньше её
+        for (var i = 0; i < 40; i++)
+        {
+            if ((await client.GetAsync($"/api/v1/runs/{runId}")).StatusCode != HttpStatusCode.NotFound)
+                break;
+            await Task.Delay(100);
+        }
 
         var cancelled = await client.PostAsync($"/api/v1/runs/{runId}/cancel", null);
         Assert.Equal(HttpStatusCode.Accepted, cancelled.StatusCode);
