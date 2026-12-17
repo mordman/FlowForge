@@ -193,6 +193,10 @@ public static class StdBlocksServiceCollectionExtensions
         services.AddBlock<CameraCaptureBlock>();
         services.AddBlock<SmartCardBlock>();
 
+        // SCR-03/SCR-05 (M4.3): исполнение в Sandbox-сервисе (изолированный subprocess)
+        services.AddBlock<PythonBlock>();
+        services.AddBlock<RunProcessBlock>();
+
         services.TryAddSingleton<ISmtpClient, SystemNetSmtpClient>();
         return services.AddBlockRegistry();
     }

@@ -23,7 +23,7 @@ public sealed class RegistryAndInnValidatorTests
 
         var registry = provider.GetRequiredService<BlockRegistry>();
 
-        Assert.Equal(146, registry.List().Count);   // 136 + HW 10 (M4.1)
+        Assert.Equal(148, registry.List().Count);   // 136 + HW 10 (M4.1) + SCR.Python/RunProcess (M4.3)
         Assert.True(registry.Exists("ETL.ReadCsv"));
         Assert.True(registry.Exists("FLW.Merge"));
         Assert.True(registry.Exists("FS.ReadFile"));
