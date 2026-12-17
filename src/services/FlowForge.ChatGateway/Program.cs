@@ -1,7 +1,9 @@
 // FlowForge.ChatGateway — 13/13. Чаты/формы/согласования: SignalR, токены single-use.
-// M0: скелет логической границы; контракты не зависят от хостинга (§8: co-hosting в M1
-// допустим при сохранении контрактов). M1: слои Domain → Application → Infrastructure → Api
-// + ArchUnitNET-тесты в CI.
+// M2.4b: чаты ко-хостятся в FlowForge.Gateway (§8 допускает co-hosting при сохранении
+// контрактов): /hubs/chat + /api/v1/chats/* + /widget. Контракты (IChatSessionStore,
+// IChatNotifier, IFormTicketStore) живут в SDK — вынос в отдельный сервис (M3) подменяет
+// DI-регистрации, не меняя блоки INT.*. М1-план слоёв Domain→Application→Infrastructure→Api
+// выполняется при выносе.
 
 var builder = WebApplication.CreateBuilder(args);
 

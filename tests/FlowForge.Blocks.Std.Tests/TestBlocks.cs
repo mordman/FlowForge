@@ -14,7 +14,9 @@ internal static class TestBlocks
         ICredentialResolver? credentials = null,
         IBinaryStore? binary = null,
         IDbProviderFactory? db = null,
-        IHttpClientFactory? http = null) => new(
+        IHttpClientFactory? http = null,
+        IChatSessionStore? chats = null,
+        IChatNotifier? chatNotifier = null) => new(
         RunId: "run-1",
         BlockId: blockId,
         TenantId: "t-test",
@@ -25,6 +27,8 @@ internal static class TestBlocks
         Binary: binary ?? new NullBinaryStore(),
         Db: db ?? new NullDbProviderFactory(),
         Http: http ?? new NullHttpClientFactory(),
+        Chat: chats,
+        ChatNotifier: chatNotifier,
         Ct: CancellationToken.None,
         BlockType: "TEST",
         WorkflowId: "wf-test");

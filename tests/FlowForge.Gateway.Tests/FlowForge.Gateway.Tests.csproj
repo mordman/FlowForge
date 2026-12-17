@@ -18,14 +18,6 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\services\FlowForge.Gateway\FlowForge.Gateway.csproj" />
     <ProjectReference Include="..\..\examples\InnValidator\FlowForge.Examples.InnValidator.csproj" />
-    <ProjectReference Include="..\..\examples\InnValidator\FlowForge.Examples.InnValidator.csproj" />
-    <ProjectReference Include="..\..\examples\InnValidator\FlowForge.Examples.InnValidator.csproj" />
-    <ProjectReference Include="..\..\examples\InnValidator\FlowForge.Examples.InnValidator.csproj" />
-    <ProjectReference Include="..\..\examples\InnValidator\FlowForge.Examples.InnValidator.csproj" />
-    <ProjectReference Include="..\..\examples\InnValidator\FlowForge.Examples.InnValidator.csproj" />
-    <ProjectReference Include="..\..\examples\InnValidator\FlowForge.Examples.InnValidator.csproj" />
-    <ProjectReference Include="..\..\examples\InnValidator\FlowForge.Examples.InnValidator.csproj" />
-    <ProjectReference Include="..\..\examples\InnValidator\FlowForge.Examples.InnValidator.csproj" />
     <ProjectReference Include="..\..\src\blocks\FlowForge.Blocks.Std\FlowForge.Blocks.Std.csproj" />
   </ItemGroup>
 

@@ -32,7 +32,9 @@ public sealed record BlockContext(
     string? IdempotencyKey = null,
     bool Checkpoint = true,
     IReadOnlyDictionary<string, JsonObject>? NodeOutputs = null,
-    IReadOnlyDictionary<string, object?>? Params = null)
+    IReadOnlyDictionary<string, object?>? Params = null,
+    IChatSessionStore? Chat = null,
+    IChatNotifier? ChatNotifier = null)
 {
     /// <summary>Политики блока с безопасными значениями по умолчанию.</summary>
     public BlockPolicies EffectivePolicies => Policies ?? BlockPolicies.Default;
