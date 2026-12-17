@@ -1547,7 +1547,7 @@
       "group": "DOC",
       "title": "HtmlToPdf",
       "ru": "рендер PDF из HTML/шаблона",
-      "maturity": "L0"
+      "maturity": "L2"
     },
     {
       "id": "DOC-02",
@@ -1555,7 +1555,7 @@
       "group": "DOC",
       "title": "PdfMergeSplit",
       "ru": "склейка/разбиение",
-      "maturity": "L0"
+      "maturity": "L2"
     },
     {
       "id": "DOC-03",
@@ -1563,7 +1563,7 @@
       "group": "DOC",
       "title": "PdfExtractText",
       "ru": "извлечение текста",
-      "maturity": "L0"
+      "maturity": "L2"
     },
     {
       "id": "DOC-04",
@@ -1571,7 +1571,7 @@
       "group": "DOC",
       "title": "PdfSign",
       "ru": "электронная подпись",
-      "maturity": "L0"
+      "maturity": "L2"
     },
     {
       "id": "DOC-05",
@@ -1579,7 +1579,7 @@
       "group": "DOC",
       "title": "Ocr",
       "ru": "Tesseract/облачный OCR",
-      "maturity": "L0"
+      "maturity": "L2"
     },
     {
       "id": "DOC-06",
@@ -1587,7 +1587,7 @@
       "group": "DOC",
       "title": "ExcelRead",
       "ru": "чтение xlsx",
-      "maturity": "L0"
+      "maturity": "L2"
     },
     {
       "id": "DOC-07",
@@ -1595,7 +1595,7 @@
       "group": "DOC",
       "title": "ExcelWrite",
       "ru": "запись xlsx",
-      "maturity": "L0"
+      "maturity": "L2"
     },
     {
       "id": "DOC-08",
@@ -1603,7 +1603,7 @@
       "group": "DOC",
       "title": "DocxTemplate",
       "ru": "mail-merge по шаблону",
-      "maturity": "L0"
+      "maturity": "L2"
     },
     {
       "id": "DOC-09",
@@ -1611,7 +1611,7 @@
       "group": "DOC",
       "title": "ImageConvert",
       "ru": "resize/смена формата",
-      "maturity": "L0"
+      "maturity": "L2"
     },
     {
       "id": "DOC-10",
@@ -1619,7 +1619,7 @@
       "group": "DOC",
       "title": "Watermark",
       "ru": "водяные знаки",
-      "maturity": "L0"
+      "maturity": "L2"
     },
     {
       "id": "DOC-11",
@@ -1627,7 +1627,7 @@
       "group": "DOC",
       "title": "QrGenerate",
       "ru": "генерация QR",
-      "maturity": "L0"
+      "maturity": "L2"
     },
     {
       "id": "DOC-12",
@@ -1635,7 +1635,7 @@
       "group": "DOC",
       "title": "QrDecode",
       "ru": "распознавание QR",
-      "maturity": "L0"
+      "maturity": "L2"
     },
     {
       "id": "SEC-01",
