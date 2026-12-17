@@ -17,7 +17,7 @@
 
 | **M2.2f** | **DB.DbTransaction (движковый, §4.1)**: транзакционный регион — тело = нисходящий регион до Join/контейнера; SDK-порт **AmbientDbTransactions** (AsyncLocal, ключ provider+credential); **DbLease** в DbBlockSupport — SQL-блоки наследуют ambient-соединение+транзакцию (без dispose), owned — как раньше; LeaseTransaction (ambient → no-op commit/rollback); EngineConstructs + ExecuteDbTransactionAsync (commit при успехе региона, rollback при падении); sqlite-эмуляция лока уважает ambient; **DB-группа 30/30** | ✅ |
 | **M2.3** | **OAuth2-брокер (§7) + AUN/AUZ**: IOAuth2TokenBroker/OAuth2TokenBroker — client_credentials + refresh_token grant'ы (Basic-auth как AUN), кэш по креду с ранним обновлением (60 с / половина lifetime), ротация refresh с write-back в хранилище; InMemoryCredentialHub.ResolveAsync обогащает OAuth2-креды accessToken; DI-регистрация. AUN/AUZ-блоки — в M2.2a | ✅ |
-| M2.4 | Формы/согласования + чат-триггер | ⬜ |
+| **M2.4a** | **Формы/согласования (§4.16) — движковое ожидание**: FLW-13 WaitEvent + INT-01 FormTrigger + INT-05 ApprovalRequest; SDK IFormTicketStore (HMAC-подписанные single-use токены); RunState.WaitingNode/WaitingEventKey + ResumeAsync(externalEvent); Gateway: GET/POST /forms, GET/POST /approvals, POST /runs/{id}/events. Чат-триггер INT-02/03/04 — M2.4b | ⬜ |
 | M2.5 | Окружения + Git-синк, шаблоны, ExecutionGroups | ⬜ |
 
 ## Тестирование DB-блоков

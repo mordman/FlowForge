@@ -76,7 +76,8 @@ public sealed class RunExecutor(
     }
 
     /// <summary>Продолжить Run после сбоя/паузы: завершённые узлы не исполняются повторно (§9).</summary>
-    public async Task<RunState> ResumeAsync(string runId, CancellationToken ct = default)
+    public async Task<RunState> ResumeAsync(
+        string runId, JsonObject? externalEvent = null, CancellationToken ct = default)
     {
         var state = await runStore.GetAsync(runId, ct)
             ?? throw new KeyNotFoundException($"Run {runId} не найден");
@@ -93,6 +94,13 @@ public sealed class RunExecutor(
         {
             Resumed = true,
         };
+        if (externalEvent is not null && state.WaitingNode is { Length: > 0 } waiting)
+        {
+            rc.Vars.Set(WaitVar(waiting), externalEvent, "run");
+            state.WaitingNode = null;
+            state.WaitingEventKey = null;
+            state.Log("run.event", waiting, "внешнее событие доставлено");
+        }
         foreach (var (nodeId, buffers) in state.Buffers)
             foreach (var buffer in buffers)
                 rc.AddBuffer(nodeId, buffer);
@@ -326,6 +334,10 @@ public sealed class RunExecutor(
             }
 
             DispatchOutputs(rc, def, outputs);
+        }
+        catch (RunPausedException)
+        {
+            throw;   // ожидание внешнего события (§4.16) — не падение узла
         }
         catch (Exception ex)
         {
@@ -616,6 +628,8 @@ public sealed class RunExecutor(
             "FLW.TryCatchFinally" => await ExecuteTryCatchFinallyAsync(rc, def, ct),
             "FLW.Retry" => await ExecuteRetryAsync(rc, def, ct),
             "DB.DbTransaction" => await ExecuteDbTransactionAsync(rc, def, ct),
+            "FLW.WaitEvent" => await ExecuteWaitEventAsync(rc, def, ct),
+            "INT.ApprovalRequest" => await ExecuteApprovalRequestAsync(rc, def, ct),
             _ => throw new InvalidOperationException($"неизвестный контейнер {def.Type}"),
         };
 
@@ -800,6 +814,84 @@ public sealed class RunExecutor(
         "snapshot" => System.Data.IsolationLevel.Snapshot,
         _ => System.Data.IsolationLevel.ReadCommitted,
     };
+
+
+    /// <summary>FLW.WaitEvent (§4.16): если событие доставлено (resume с payload) —
+    /// выпустить его item в main; иначе пауза run с ключом WaitingEventKey.</summary>
+    private async Task<Dictionary<string, List<JsonObject>>> ExecuteWaitEventAsync(
+        RunContext rc, GraphNodeDef def, CancellationToken ct)
+    {
+        var eventKey = def.Config.Get<string>("eventKey")
+            ?? throw new InvalidOperationException("FLW.WaitEvent: config.eventKey обязателен");
+
+        if (rc.Vars.TryGet(WaitVar(def.Id), out var payload) && payload is JsonObject json)
+        {
+            var input = new List<JsonObject>(TakeInputItems(rc, def)) { CloneJson(json) };
+            return new Dictionary<string, List<JsonObject>> { [WorkflowGraph.MainPort] = input };
+        }
+
+        rc.State.WaitingNode = def.Id;
+        rc.State.WaitingEventKey = eventKey;
+        rc.State.Log("run.waiting", def.Id, $"ожидание внешнего события «{eventKey}»");
+        throw new RunPausedException();
+    }
+
+    /// <summary>INT.ApprovalRequest (§4.16): карточка с кнопками. Пауза до накопления
+    /// quorum решений (тикет IFormTicketStore); возобновление — порт = имя решения.</summary>
+    private async Task<Dictionary<string, List<JsonObject>>> ExecuteApprovalRequestAsync(
+        RunContext rc, GraphNodeDef def, CancellationToken ct)
+    {
+        var title = def.Config.Get<string>("title") ?? "Согласование";
+        var options = (def.Config["options"] as JsonArray)?
+            .Select(o => o!.ToString()).ToList() is { Count: > 0 } list
+            ? list
+            : ["approve", "reject"];
+        var quorum = Math.Max(1, def.Config.Get<int?>("quorum") ?? 1);
+        var eventKey = "approval:" + def.Id;
+        var formStore = services.GetRequiredService<IFormTicketStore>();
+        var ticket = await formStore.FindAsync(rc.State.RunId, eventKey, ct);
+
+        if (rc.Vars.TryGet(WaitVar(def.Id), out var payload) && payload is JsonObject decision)
+        {
+            var chosen = decision["decision"]?.ToString();
+            if (chosen is null || !options.Contains(chosen))
+                throw new InvalidOperationException(
+                    $"INT.ApprovalRequest: неизвестное решение «{chosen}» (варианты: {string.Join(", ", options)})");
+            var collected = ticket?.Decisions.Count ?? 1;
+            if (collected < quorum)
+            {
+                rc.State.Log("run.waiting", def.Id,
+                    $"решений {collected}/{quorum}: {chosen}, ждём остальных");
+                rc.State.WaitingNode = def.Id;      // снова пауза (кворум не собран)
+                rc.State.WaitingEventKey = eventKey;
+                throw new RunPausedException();
+            }
+
+            var input = new List<JsonObject>(TakeInputItems(rc, def)) { CloneJson(decision) };
+            return new Dictionary<string, List<JsonObject>> { [chosen] = input };
+        }
+
+        if (ticket is null)
+        {
+            ticket = await formStore.IssueAsync(new FormTicket(
+                Token: FormTokenSecurity.NewToken(), Signature: "",
+                WorkflowId: rc.State.WorkflowId, RunId: rc.State.RunId, NodeId: def.Id,
+                EventKey: eventKey, Kind: "approval", Title: title,
+                Fields: [], Options: options, Quorum: quorum,
+                Decisions: [], Used: false,
+                ExpiresAt: DateTimeOffset.UtcNow.AddMilliseconds(
+                    Math.Max(60_000, def.Config.Get<int?>("deadlineMs") ?? 604_800_000))), ct);
+            rc.State.Log("run.waiting", def.Id,
+                $"карточка согласования «{title}»: /api/v1/approvals/{ticket.Token} (quorum {quorum})");
+        }
+
+        rc.State.WaitingNode = def.Id;
+        rc.State.WaitingEventKey = eventKey;
+        throw new RunPausedException();
+    }
+
+    /// <summary>Маркер доставленного внешнего события в run-переменных (§4.16).</summary>
+    private static string WaitVar(string nodeId) => "__wait:" + nodeId;
 
     /// <summary>Исполнение региона (тела контейнера): то же планирование на подмножестве узлов.</summary>
     private async Task<RegionResult> ExecuteRegionAsync(

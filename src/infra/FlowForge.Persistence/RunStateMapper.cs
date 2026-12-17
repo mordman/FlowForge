@@ -24,6 +24,8 @@ public static class RunStateMapper
         entity.CorrelationId = state.CorrelationId;
         entity.Status = state.Status.ToString();
         entity.Error = state.Error;
+        entity.WaitingNode = state.WaitingNode;
+        entity.WaitingEventKey = state.WaitingEventKey;
         entity.ParamsJson = ToJson(ParamsToJson(state));
         entity.BuffersJson = ToJson(BuffersToJson(state));
         entity.StartedAt = state.StartedAt.UtcDateTime;
@@ -83,6 +85,8 @@ public static class RunStateMapper
             CorrelationId = entity.CorrelationId,
             Status = Enum.Parse<RunStatus>(entity.Status),
             Error = entity.Error,
+            WaitingNode = entity.WaitingNode,
+            WaitingEventKey = entity.WaitingEventKey,
             StartedAt = new DateTimeOffset(entity.StartedAt, TimeSpan.Zero),
             FinishedAt = entity.FinishedAt is { } fin ? new DateTimeOffset(fin, TimeSpan.Zero) : null,
         };

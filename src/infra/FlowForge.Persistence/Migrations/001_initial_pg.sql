@@ -123,6 +123,8 @@ CREATE TABLE runs (
     "CorrelationId" text,
     "Status" text NOT NULL,
     "Error" text,
+    "WaitingNode" text,
+    "WaitingEventKey" text,
     "ParamsJson" text NOT NULL,
     "BuffersJson" text NOT NULL,
     "StartedAt" timestamp with time zone NOT NULL,
