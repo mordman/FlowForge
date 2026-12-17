@@ -34,7 +34,7 @@ public sealed class RunExecutor(
         WorkflowDefinition workflow, RunOptions? options, int depth, CancellationToken ct)
     {
         options ??= RunOptions.Default;
-        var graph = new WorkflowGraph(workflow.Nodes, workflow.Edges);
+        var graph = new WorkflowGraph(workflow.Nodes, workflow.Edges, workflow.Groups);
         graph.ValidateBlocks(registry, workflow.Id);
 
         var state = new RunState
@@ -86,7 +86,7 @@ public sealed class RunExecutor(
 
         var definition = await workflowRepository.GetAsync(state.WorkflowId, null, ct)
             ?? throw new KeyNotFoundException($"Сценарий {state.WorkflowId} не найден (нужен IWorkflowRepository)");
-        var graph = new WorkflowGraph(definition.Nodes, definition.Edges);
+        var graph = new WorkflowGraph(definition.Nodes, definition.Edges, definition.Groups);
         graph.ValidateBlocks(registry, definition.Id);
 
         var rc = new RunContext(graph, state, SeedVars(definition), RunOptions.Default, depth: 0,
@@ -157,9 +157,25 @@ public sealed class RunExecutor(
     }
 
     /// <summary>Волновое планирование: готовые узлы → конвейер (ограничение maxConcurrency).</summary>
+    private readonly ConcurrentDictionary<string, Dictionary<string, SemaphoreSlim>> _groupGates = new();
+
+    /// <summary>§5.2: семафоры групп исполнения — общий лимит параллельности группы;
+    /// шарятся между основным графом и регионами контейнеров одного run.</summary>
+    private Dictionary<string, SemaphoreSlim> CreateGroupGates(WorkflowGraph graph)
+    {
+        var gates = new Dictionary<string, SemaphoreSlim>(StringComparer.Ordinal);
+        foreach (var group in graph.GroupDefs.Where(g => g.Concurrency is { } limit && limit > 0))
+            gates[group.Id] = new SemaphoreSlim(Math.Max(1, group.Concurrency.Value));
+        return gates;
+    }
+
     private async Task ExecuteWavesAsync(RunContext rc, CancellationToken ct)
     {
         using var gate = new SemaphoreSlim(rc.MaxConcurrency);
+        _groupGates.AddOrUpdate(rc.State.RunId, _ => CreateGroupGates(rc.Graph),
+            (_, existing) => existing);   // регионы переиспользуют лимиты групп run
+        try
+        {
         while (true)
         {
             CheckControl(rc, ct);
@@ -187,6 +203,11 @@ public sealed class RunExecutor(
 
             await Task.WhenAll(ready.Select(node => ExecuteNodeSafelyAsync(rc, node, gate, ct)));
             await runStore.SaveAsync(rc.State, ct);
+        }
+        }
+        finally
+        {
+            _groupGates.TryRemove(rc.State.RunId, out _);   // run/регион завершён — лимиты групп свободны
         }
     }
 
@@ -293,7 +314,24 @@ public sealed class RunExecutor(
         try
         {
             CheckControl(rc, ct);
-            await ExecuteNodeAsync(rc, nodeId, ct);
+            if (_groupGates.TryGetValue(rc.State.RunId, out var gates)
+                && rc.Graph.Nodes[nodeId].Group is { Length: > 0 } group
+                && gates.TryGetValue(group, out var groupGate))
+            {
+                await groupGate.WaitAsync(ct);               // §5.2: лимит группы
+                try
+                {
+                    await ExecuteNodeAsync(rc, nodeId, ct);
+                }
+                finally
+                {
+                    groupGate.Release();
+                }
+            }
+            else
+            {
+                await ExecuteNodeAsync(rc, nodeId, ct);
+            }
         }
         finally
         {
@@ -1005,8 +1043,12 @@ public sealed class RunExecutor(
         var result = new Dictionary<string, object?>(StringComparer.Ordinal);
         foreach (var param in workflow.Params)
             result[param.Name] = param.Default is null ? null : JsonToClr(param.Default);
+        if (options.Environment is { Length: > 0 } environment
+            && workflow.Environments?.TryGetValue(environment, out var overrides) == true)
+            foreach (var (name, value) in overrides)        // §6: окружение перекрывает дефолты
+                result[name] = JsonToClr(value?.DeepClone());
         foreach (var (name, value) in options.Params ?? new Dictionary<string, object?>())
-            result[name] = value;
+            result[name] = value;                           // явные параметры запуска — сильнее
         return result;
     }
 

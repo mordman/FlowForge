@@ -1,0 +1,38 @@
+{
+  "schemaVersion": "1.0",
+  "metadata": {
+    "id": "etl-nightly",
+    "name": "ETL: ночной отчёт",
+    "description": "Расписание → SQL SELECT → ветка для записи результата",
+    "version": "1.0.0"
+  },
+  "params": [
+    { "name": "sourceDb", "type": "string", "title": "cred:// базы-источника", "default": "cred://analytics", "required": true },
+    { "name": "maxRows", "type": "number", "title": "Лимит строк", "default": 1000 }
+  ],
+  "environments": {
+    "dev":     { "maxRows": 10 },
+    "test":    { "maxRows": 100 },
+    "prod":    { "maxRows": 10000 }
+  },
+  "graph": {
+    "nodes": [
+      { "id": "cron", "type": "TIM.CronTrigger", "version": "1.0.0",
+        "config": { "expr": "0 2 * * *", "timezone": "Europe/Moscow" } },
+      { "id": "sql", "type": "DB.SqlQuery", "version": "1.0.0", "group": "extract",
+        "config": { "provider": "sqlite", "credential": "{{ $params.sourceDb }}",
+                    "query": "SELECT id, amount, status FROM orders WHERE created_at >= date('now','-1 day')",
+                    "maxRows": 1000 } },
+      { "id": "sink", "type": "FLW.NoOp", "version": "1.0.0", "group": "load",
+        "title": "Место для загрузки результата" }
+    ],
+    "edges": [
+      { "from": "cron", "to": "sql" },
+      { "from": "sql", "to": "sink" }
+    ],
+    "groups": [
+      { "id": "extract", "title": "Извлечение", "color": "#1f6feb", "concurrency": 2 },
+      { "id": "load", "title": "Загрузка", "color": "#2da44e" }
+    ]
+  }
+}

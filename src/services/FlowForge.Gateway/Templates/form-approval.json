@@ -1,0 +1,30 @@
+{
+  "schemaVersion": "1.0",
+  "metadata": {
+    "id": "form-approval",
+    "name": "Форма + согласование",
+    "description": "Заявка через публичную форму → карточка согласования с quorum",
+    "version": "1.0.0"
+  },
+  "graph": {
+    "nodes": [
+      { "id": "start", "type": "FLW.Start", "version": "1.0.0" },
+      { "id": "form", "type": "INT.FormTrigger", "version": "1.0.0",
+        "config": { "form": { "title": "Заявка на доступ",
+          "fields": [
+            { "name": "employee", "label": "Сотрудник", "type": "text", "required": true },
+            { "name": "system", "label": "Система", "type": "select", "options": ["CRM", "ERP", "BI"] },
+            { "name": "reason", "label": "Обоснование", "type": "text" } ] } } },
+      { "id": "approval", "type": "INT.ApprovalRequest", "version": "1.0.0",
+        "config": { "title": "Доступ: {{ $json.employee }}", "options": ["approve", "reject"], "quorum": 1 } },
+      { "id": "granted", "type": "FLW.NoOp", "version": "1.0.0", "title": "Выдать доступ" },
+      { "id": "denied", "type": "FLW.NoOp", "version": "1.0.0", "title": "Уведомить об отказе" }
+    ],
+    "edges": [
+      { "from": "start", "to": "form" },
+      { "from": "form", "to": "approval" },
+      { "from": "approval:approve", "to": "granted" },
+      { "from": "approval:reject", "to": "denied" }
+    ]
+  }
+}
