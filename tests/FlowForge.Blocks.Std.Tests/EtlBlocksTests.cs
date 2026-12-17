@@ -299,6 +299,11 @@ public sealed class EtlBlocksTests
         public Task CopyAsync(string f, string t, CancellationToken ct) => Task.CompletedTask;
         public Task DeleteAsync(string path, CancellationToken ct) => Task.CompletedTask;
         public Task<bool> ExistsAsync(string path, CancellationToken ct) => Task.FromResult(false);
+        public Task AppendAsync(string path, Stream content, CancellationToken ct) => Task.CompletedTask;
+        public Task MoveAsync(string fromPath, string toPath, CancellationToken ct) => Task.CompletedTask;
+        public Task<FileEntry?> InfoAsync(string path, CancellationToken ct) => Task.FromResult<FileEntry?>(null);
+        public Task CreateFolderAsync(string path, CancellationToken ct) => Task.CompletedTask;
+        public Task DeleteFolderAsync(string path, bool recursive, CancellationToken ct) => Task.CompletedTask;
         public Task<IReadOnlyList<FileEntry>> ListAsync(string folder, string? mask, bool recursive, CancellationToken ct)
             => Task.FromResult<IReadOnlyList<FileEntry>>([]);
     }

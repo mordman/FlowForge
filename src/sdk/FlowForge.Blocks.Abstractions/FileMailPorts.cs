@@ -16,9 +16,25 @@ public interface IFileStorage
 
     Task<bool> ExistsAsync(string path, CancellationToken ct);
 
+    /// <summary>Дописать в конец файла (создаёт при отсутствии).</summary>
+    Task AppendAsync(string path, Stream content, CancellationToken ct);
+
+    /// <summary>Переместить/переименовать файл.</summary>
+    Task MoveAsync(string fromPath, string toPath, CancellationToken ct);
+
+    /// <summary>Файл → размер/MIME/даты; null — не существует.</summary>
+    Task<FileEntry?> InfoAsync(string path, CancellationToken ct);
+
+    /// <summary>Создать каталог (рекурсивно).</summary>
+    Task CreateFolderAsync(string path, CancellationToken ct);
+
+    /// <summary>Удалить каталог (recursive — с содержимым).</summary>
+    Task DeleteFolderAsync(string path, bool recursive, CancellationToken ct);
+
     /// <summary>Файлы в папке; mask — glob (* и ?) по имени файла; пути в выдаче — от корня.</summary>
     Task<IReadOnlyList<FileEntry>> ListAsync(string folder, string? mask, bool recursive, CancellationToken ct);
 }
+
 
 /// <summary>Файл в листинге: Path — от корня хранилища.</summary>
 public sealed record FileEntry(string Path, string FileName, long Size, DateTimeOffset ModifiedAt);

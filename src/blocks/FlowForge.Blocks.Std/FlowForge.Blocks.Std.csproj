@@ -11,6 +11,7 @@
 
   <ItemGroup>
     <PackageReference Include="HtmlAgilityPack" Version="1.11.72" />
+    <PackageReference Include="SharpZipLib" Version="1.4.2" />   <!-- ZIP-04 AES-256 (MIT с исключением) -->
     <ProjectReference Include="..\..\sdk\FlowForge.Blocks.Abstractions\FlowForge.Blocks.Abstractions.csproj" />
     <ProjectReference Include="..\..\sdk\FlowForge.Blocks.Sdk\FlowForge.Blocks.Sdk.csproj" />
     <ProjectReference Include="..\..\core\FlowForge.Expressions\FlowForge.Expressions.csproj" />

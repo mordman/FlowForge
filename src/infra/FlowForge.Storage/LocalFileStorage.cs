@@ -56,6 +56,55 @@ public sealed partial class LocalFileStorage(StorageOptions options) : IFileStor
         return Task.FromResult(File.Exists(Resolve(path)));
     }
 
+    public async Task AppendAsync(string path, Stream content, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+        var full = Resolve(path);
+        Directory.CreateDirectory(Path.GetDirectoryName(full)!);
+        await using var target = new FileStream(full, FileMode.Append, FileAccess.Write);
+        await content.CopyToAsync(target, ct);
+    }
+
+    public Task MoveAsync(string fromPath, string toPath, CancellationToken ct)
+    {
+        var from = Resolve(fromPath);
+        var to = Resolve(toPath);
+        ct.ThrowIfCancellationRequested();
+        if (!File.Exists(from))
+            throw new FileNotFoundException($"Файл не найден: {fromPath}", fromPath);
+        Directory.CreateDirectory(Path.GetDirectoryName(to)!);
+        File.Move(from, to, overwrite: true);
+        return Task.CompletedTask;
+    }
+
+    public Task<FileEntry?> InfoAsync(string path, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        var full = Resolve(path);
+        if (!File.Exists(full))
+            return Task.FromResult<FileEntry?>(null);
+        var info = new FileInfo(full);
+        return Task.FromResult<FileEntry?>(new FileEntry(
+            Path.GetRelativePath(_root, full).Replace(Path.DirectorySeparatorChar, '/'),
+            info.Name, info.Length, info.LastWriteTimeUtc));
+    }
+
+    public Task CreateFolderAsync(string path, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        Directory.CreateDirectory(Resolve(path));
+        return Task.CompletedTask;
+    }
+
+    public Task DeleteFolderAsync(string path, bool recursive, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        var full = Resolve(path);
+        if (Directory.Exists(full))
+            Directory.Delete(full, recursive);
+        return Task.CompletedTask;
+    }
+
     public Task<IReadOnlyList<FileEntry>> ListAsync(string folder, string? mask, bool recursive, CancellationToken ct)
     {
         var dir = Resolve(string.IsNullOrEmpty(folder) ? "." : folder);

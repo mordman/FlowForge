@@ -210,6 +210,19 @@ public static class StdBlocksServiceCollectionExtensions
         services.AddBlock<AppendToListBlock>();
         services.AddBlock<CounterBlock>();
 
+        // FS (7) + ZIP (4) — §4.1/§4.4, M5.1b
+        services.AddBlock<AppendFileBlock>();
+        services.AddBlock<MoveFileBlock>();
+        services.AddBlock<FileExistsBlock>();
+        services.AddBlock<CreateFolderBlock>();
+        services.AddBlock<DeleteFolderBlock>();
+        services.AddBlock<FileInfoBlock>();
+        services.AddBlock<WatchFolderBlock>();
+        services.AddBlock<AddToZipBlock>();
+        services.AddBlock<ZipPasswordBlock>();
+        services.AddBlock<GzipCompressBlock>();
+        services.AddBlock<GzipDecompressBlock>();
+
         services.TryAddSingleton<ISmtpClient, SystemNetSmtpClient>();
         return services.AddBlockRegistry();
     }

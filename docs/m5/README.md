@@ -3,7 +3,7 @@
 | Срез | Состав | Статус |
 |---|---|---|
 | **M5.1a** | ETL 9 (ParseXml+XPath, XsltTransform, SortRows, Aggregate, JoinDatasets inner/left/lookup, UnionDatasets+dedupe, ConditionalSplit multi-port, ValidateSchema мини-JSON Schema, HtmlExtract CSS) + VAR 2 (AppendToList, Counter); runtime 148 → 159 | ✅ |
-| **M5.1b** | FS 7 + ZIP 4 (AppendFile, MoveFile, FileExists, CreateFolder, DeleteFolder, FileInfo, WatchFolder; AddToZip, ZipPassword AES-256, Gzip) | ⬜ |
+| **M5.1b** | FS 7 (AppendFile, MoveFile, FileExists found/missing, CreateFolder, DeleteFolder, FileInfo size/MIME/sha256, WatchFolder poll-diff) + ZIP 4 (AddToZip, ZipPassword AES-256 SharpZipLib, Gzip±); IFileStorage +5 методов; runtime 159 → 170 | ✅ |
 | **M5.1c** | SEC 7 + OPS 3 (Hash/HMAC, AES-GCM, RSA sign/verify, GetSecret, MaskData; Metric, HealthCheck, OpsAlert) | ⬜ |
 | **M5.1d** | DOC 12 (HtmlToPdf, PdfMergeSplit, PdfExtractText, PdfSign, Ocr, ExcelRead/Write, DocxTemplate, ImageConvert, Watermark, QrGenerate/Decode) | ⬜ |
 | **M5.1e** | FLW 6 + TIM 3 + SCR 2 (Sequence, While, BreakContinue, Throw, Compensate, RemoveDuplicates; IntervalTrigger, ScheduleOnce, BusinessCalendar; CSharpScript, PowerShell) | ⬜ |
