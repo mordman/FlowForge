@@ -86,24 +86,26 @@ public sealed class InternalChatApiTests
         Assert.Equal(HttpStatusCode.Accepted, response.StatusCode);
         var runId = JsonNode.Parse(await response.Content.ReadAsStringAsync())!["runId"]!.ToString();
 
-        // движок: ChatTrigger → ChatMemory → ChatMessage (append + notify на контрактах)
+        // движок: ChatTrigger → ChatMemory → ChatMessage (append → notify; блок пишет
+        // историю раньше notify — поллим ОБА, иначе гонка на нагруженном раннере)
         for (var i = 0; i < 100; i++)
         {
             var history = await store.GetHistoryAsync(session.SessionId);
-            if (history.Count >= 2)
+            string[] pushed;
+            lock (notifier.Pushed)
+                pushed = [.. notifier.Pushed];
+            if (history.Count >= 2 && pushed.Length > 0)
             {
                 Assert.Equal("user", history[0].Role);
                 Assert.Equal("какой у вас тариф?", history[0].Text);
                 Assert.Equal("assistant", history[1].Role);
                 Assert.Equal("Принято: смотрю историю диалога", history[1].Text);
-                lock (notifier.Pushed)
-                    Assert.Contains($"{session.SessionId}:assistant:Принято: смотрю историю диалога",
-                        notifier.Pushed);
+                Assert.Contains($"{session.SessionId}:assistant:Принято: смотрю историю диалога", pushed);
                 return;
             }
             await Task.Delay(50);
         }
-        throw new TimeoutException($"run {runId}: ассистент не ответил в истории");
+        throw new TimeoutException($"run {runId}: ассистент не ответил (история/notify)");
     }
 
     [Fact]
