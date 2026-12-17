@@ -4,7 +4,7 @@
 |---|---|---|
 | **M5.1a** | ETL 9 (ParseXml+XPath, XsltTransform, SortRows, Aggregate, JoinDatasets inner/left/lookup, UnionDatasets+dedupe, ConditionalSplit multi-port, ValidateSchema мини-JSON Schema, HtmlExtract CSS) + VAR 2 (AppendToList, Counter); runtime 148 → 159 | ✅ |
 | **M5.1b** | FS 7 (AppendFile, MoveFile, FileExists found/missing, CreateFolder, DeleteFolder, FileInfo size/MIME/sha256, WatchFolder poll-diff) + ZIP 4 (AddToZip, ZipPassword AES-256 SharpZipLib, Gzip±); IFileStorage +5 методов; runtime 159 → 170 | ✅ |
-| **M5.1c** | SEC 7 + OPS 3 (Hash/HMAC, AES-GCM, RSA sign/verify, GetSecret, MaskData; Metric, HealthCheck, OpsAlert) | ⬜ |
+| **M5.1c** | SEC 7 (Hash SHA-256/512+HMAC, AES-GCM 256, RsaSign/Verify PKCS#1 PEM, GetSecret через IVaultClient+HttpVaultClient, MaskData авто email/phone/инн + custom regex) + OPS 3 (Metric counter/gauge/histogram через IMetricsRecorder+InMemory, HealthCheck http/tcp с латентностью и портами healthy/unhealthy, OpsAlert webhook severity); runtime 170 → 180 | ✅ |
 | **M5.1d** | DOC 12 (HtmlToPdf, PdfMergeSplit, PdfExtractText, PdfSign, Ocr, ExcelRead/Write, DocxTemplate, ImageConvert, Watermark, QrGenerate/Decode) | ⬜ |
 | **M5.1e** | FLW 6 + TIM 3 + SCR 2 (Sequence, While, BreakContinue, Throw, Compensate, RemoveDuplicates; IntervalTrigger, ScheduleOnce, BusinessCalendar; CSharpScript, PowerShell) | ⬜ |
 | **M5.2** | L3-hardening: HA, наблюдаемость §11, безопасность §13 | ⬜ |

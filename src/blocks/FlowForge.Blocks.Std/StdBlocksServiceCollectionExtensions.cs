@@ -223,6 +223,21 @@ public static class StdBlocksServiceCollectionExtensions
         services.AddBlock<GzipCompressBlock>();
         services.AddBlock<GzipDecompressBlock>();
 
+        // SEC (7) + OPS (3) — §4.17/§4.19, M5.1c
+        services.TryAddSingleton<FlowForge.Blocks.IHttpClientFactory, BasicHttpClientFactory>();   // для HttpVaultClient; хост подменяет своей фабрикой
+        services.AddSingleton<IVaultClient, HttpVaultClient>();
+        services.AddSingleton<IMetricsRecorder, InMemoryMetrics>();
+        services.AddBlock<HashBlock>();
+        services.AddBlock<AesEncryptBlock>();
+        services.AddBlock<AesDecryptBlock>();
+        services.AddBlock<RsaSignBlock>();
+        services.AddBlock<RsaVerifyBlock>();
+        services.AddBlock<GetSecretBlock>();
+        services.AddBlock<MaskDataBlock>();
+        services.AddBlock<MetricBlock>();
+        services.AddBlock<HealthCheckBlock>();
+        services.AddBlock<OpsAlertBlock>();
+
         services.TryAddSingleton<ISmtpClient, SystemNetSmtpClient>();
         return services.AddBlockRegistry();
     }
