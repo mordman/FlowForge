@@ -143,6 +143,13 @@ public static class StdBlocksServiceCollectionExtensions
         services.AddBlock<RagQueryBlock>();
         services.AddBlock<AgentLoopBlock>();
         services.AddBlock<McpToolCallBlock>();
+        services.AddBlock<SummarizeBlock>();
+        services.AddBlock<TranslateBlock>();
+        services.AddBlock<ClassifyBlock>();
+        services.AddBlock<ExtractEntitiesBlock>();
+        services.AddBlock<ModerationBlock>();
+        services.AddBlock<SpeechToTextBlock>();
+        services.AddBlock<TextToSpeechBlock>();
         services.TryAddSingleton<IMailInbox, MailKitImapInbox>();
         var brokers = new Dictionary<string, IMqBroker>(StringComparer.OrdinalIgnoreCase)
         {
