@@ -66,6 +66,26 @@ def validate_registry():
         (ok if passed else fail)(message)
 
 
+def validate_marketplace():
+    print("== Маркет блоков (§5.4 M4) ==")
+    market = json.loads((ROOT / "registry/block-marketplace.json").read_text(encoding="utf-8"))
+    entries = market["entries"]
+
+    checks = [
+        (isinstance(entries, list) and len(entries) >= 1, "записи есть"),
+        (all(e.get("packageId") and e.get("version") and e.get("status") for e in entries),
+         "packageId/version/status у каждой"),
+        (all(e["status"] in ("verified", "rejected", "pending") for e in entries),
+         "статусы из допустимых"),
+        (all(e.get("checksum") for e in entries if e["status"] == "verified"),
+         "verified ⇒ checksum"),
+        (all(e.get("error") for e in entries if e["status"] == "rejected"),
+         "rejected ⇒ причина"),
+    ]
+    for passed, message in checks:
+        (ok if passed else fail)(message)
+
+
 def validate_hw_certification():
     print("== HW-сертификация (§17 M4) ==")
     cert = json.loads((ROOT / "artifacts/hw-certification.json").read_text(encoding="utf-8"))
@@ -96,6 +116,7 @@ if __name__ == "__main__":
     validate_schema_and_examples()
     validate_registry()
     validate_hw_certification()
+    validate_marketplace()
     print()
     if ERRORS:
         print(f"ИТОГ: {len(ERRORS)} ошибок")

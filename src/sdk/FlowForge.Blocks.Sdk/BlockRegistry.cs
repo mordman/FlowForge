@@ -27,6 +27,14 @@ public sealed class BlockRegistry(IEnumerable<IBlock> blocks)
 
     public bool Exists(string typeId) => _byType.ContainsKey(typeId);
 
+    /// <summary>Регистрация блока после построения (внешние пакеты §5.4).</summary>
+    public void Add(IBlock block)
+    {
+        ArgumentNullException.ThrowIfNull(block);
+        if (!_byType.TryAdd(block.TypeId, block))
+            throw new InvalidOperationException($"блок '{block.TypeId}' уже зарегистрирован");
+    }
+
     public IReadOnlyList<BlockDescriptor> List()
         => [.. _byType.Values
             .OrderBy(b => b.TypeId, StringComparer.Ordinal)
