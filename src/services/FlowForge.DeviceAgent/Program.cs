@@ -1,16 +1,27 @@
-// FlowForge.DeviceAgent — 7/13. On-prem Windows-агент: печать/USB/HID/COM/TWAIN, gRPC duplex.
-// M0: скелет логической границы; контракты не зависят от хостинга (§8: co-hosting в M1
-// допустим при сохранении контрактов). M1: слои Domain → Application → Infrastructure → Api
-// + ArchUnitNET-тесты в CI.
+// FlowForge.DeviceAgent — on-prem агент (§8 ТЗ, M4.2): подключается к Gateway
+// /hubs/agent (SignalR reverse-tunnel), регистрирует устройства, исполняет HW-команды
+// через драйвер. Драйвер — плагин: SimulatedHardwareGateway по умолчанию;
+// Windows-драйверы (winspool/LibUsbDotNet/TWAIN/WIA) — за IHardwareGateway (M5+).
+// Оффлайн-буфер результатов с досылкой и дедупликацией — AgentCommandProcessor.
+
+using FlowForge.Blocks;
+using FlowForge.DeviceAgent;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddHealthChecks();
+builder.Services.AddSingleton<IHardwareGateway, SimulatedHardwareGateway>();   // драйвер-плагин
+builder.Services.AddSingleton<AgentCommandProcessor>();
+builder.Services.AddHostedService<AgentClientService>();
+
 var app = builder.Build();
 
-app.MapGet("/healthz", () => Results.Ok(new {
+app.MapGet("/healthz", () => Results.Ok(new
+{
     service = "FlowForge.DeviceAgent",
-    stage = "M0-skeleton",
+    stage = "M4.2",
+    tunnel = "SignalR /hubs/agent (reverse)",
 }));
 
 await app.RunAsync();
+
+public partial class Program { }
