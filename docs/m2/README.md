@@ -16,7 +16,7 @@
 | **M2.2e** | **RCV-остатки (7)**: EmailReceive (порт IMailInbox + **MailKit 5.1 IMAP**), EmailGraph (MS Graph /me/messages), TelegramReceive (getUpdates + **offset-курсор** + nextOffset-мета), SlackEvents (conversations.history), WhatsAppReceive (Cloud API polling), SmsReceive (шлюз-агностик /inbox), TeamsReceive (Graph teams/…/messages); RcvHttpSupport (Bearer, понятные ошибки кредов) | ✅ |
 
 | **M2.2f** | **DB.DbTransaction (движковый, §4.1)**: транзакционный регион — тело = нисходящий регион до Join/контейнера; SDK-порт **AmbientDbTransactions** (AsyncLocal, ключ provider+credential); **DbLease** в DbBlockSupport — SQL-блоки наследуют ambient-соединение+транзакцию (без dispose), owned — как раньше; LeaseTransaction (ambient → no-op commit/rollback); EngineConstructs + ExecuteDbTransactionAsync (commit при успехе региона, rollback при падении); sqlite-эмуляция лока уважает ambient; **DB-группа 30/30** | ✅ |
-| M2.3 | OAuth2-брокер + AUN/AUZ | ⬜ |
+| **M2.3** | **OAuth2-брокер (§7) + AUN/AUZ**: IOAuth2TokenBroker/OAuth2TokenBroker — client_credentials + refresh_token grant'ы (Basic-auth как AUN), кэш по креду с ранним обновлением (60 с / половина lifetime), ротация refresh с write-back в хранилище; InMemoryCredentialHub.ResolveAsync обогащает OAuth2-креды accessToken; DI-регистрация. AUN/AUZ-блоки — в M2.2a | ✅ |
 | M2.4 | Формы/согласования + чат-триггер | ⬜ |
 | M2.5 | Окружения + Git-синк, шаблоны, ExecutionGroups | ⬜ |
 
