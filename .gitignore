@@ -4,6 +4,7 @@ obj/
 out/
 artifacts/
 !artifacts/hw-certification.json   # §17 M4: сертификация HW — валидируется CI
+!artifacts/runtime-blocks.json     # §17 M4: runtime-состав — CI сверяет L2-множество
 *.user
 *.suo
 .vs/
