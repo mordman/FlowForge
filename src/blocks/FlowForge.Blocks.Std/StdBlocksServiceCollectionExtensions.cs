@@ -238,6 +238,20 @@ public static class StdBlocksServiceCollectionExtensions
         services.AddBlock<HealthCheckBlock>();
         services.AddBlock<OpsAlertBlock>();
 
+        // DOC (12) — §4.13, M5.1d
+        services.AddBlock<HtmlToPdfBlock>();
+        services.AddBlock<PdfMergeSplitBlock>();
+        services.AddBlock<PdfExtractTextBlock>();
+        services.AddBlock<PdfSignBlock>();
+        services.AddBlock<OcrBlock>();
+        services.AddBlock<ExcelReadBlock>();
+        services.AddBlock<ExcelWriteBlock>();
+        services.AddBlock<DocxTemplateBlock>();
+        services.AddBlock<ImageConvertBlock>();
+        services.AddBlock<WatermarkBlock>();
+        services.AddBlock<QrGenerateBlock>();
+        services.AddBlock<QrDecodeBlock>();
+
         services.TryAddSingleton<ISmtpClient, SystemNetSmtpClient>();
         return services.AddBlockRegistry();
     }

@@ -12,6 +12,13 @@
   <ItemGroup>
     <PackageReference Include="HtmlAgilityPack" Version="1.11.72" />
     <PackageReference Include="SharpZipLib" Version="1.4.2" />   <!-- ZIP-04 AES-256 (MIT с исключением) -->
+    <PackageReference Include="PdfSharp" Version="6.5.1" />
+    <PackageReference Include="pdfpig" Version="0.1.16" />
+    <PackageReference Include="DocumentFormat.OpenXml" Version="3.5.1" />
+    <PackageReference Include="SixLabors.ImageSharp" Version="3.1.11" />
+    <PackageReference Include="SixLabors.ImageSharp.Drawing" Version="2.1.7" />
+    <PackageReference Include="QRCoder" Version="1.9.0" />
+    <PackageReference Include="ZXing.Net" Version="0.16.11" />   <!-- ZIP-04 AES-256 (MIT с исключением) -->
     <ProjectReference Include="..\..\sdk\FlowForge.Blocks.Abstractions\FlowForge.Blocks.Abstractions.csproj" />
     <ProjectReference Include="..\..\sdk\FlowForge.Blocks.Sdk\FlowForge.Blocks.Sdk.csproj" />
     <ProjectReference Include="..\..\core\FlowForge.Expressions\FlowForge.Expressions.csproj" />
