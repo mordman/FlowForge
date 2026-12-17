@@ -423,7 +423,7 @@
       "group": "SCR",
       "title": "CSharpScript",
       "ru": "Roslyn-скрипт в песочнице",
-      "maturity": "L0"
+      "maturity": "L2"
     },
     {
       "id": "SCR-02",
@@ -448,7 +448,7 @@
       "group": "SCR",
       "title": "PowerShell",
       "ru": "скрипт/командлет",
-      "maturity": "L0"
+      "maturity": "L2"
     },
     {
       "id": "SCR-05",
@@ -482,7 +482,7 @@
       "group": "FLW",
       "title": "Sequence",
       "ru": "контейнер-последовательность",
-      "maturity": "L0"
+      "maturity": "L2"
     },
     {
       "id": "FLW-03",
@@ -517,7 +517,7 @@
       "group": "FLW",
       "title": "While",
       "ru": "цикл с условием",
-      "maturity": "L0"
+      "maturity": "L2"
     },
     {
       "id": "FLW-07",
@@ -587,7 +587,7 @@
       "group": "FLW",
       "title": "BreakContinue",
       "ru": "управление циклом",
-      "maturity": "L0"
+      "maturity": "L2"
     },
     {
       "id": "FLW-15",
@@ -595,7 +595,7 @@
       "group": "FLW",
       "title": "Throw",
       "ru": "явная ошибка с кодом",
-      "maturity": "L0"
+      "maturity": "L2"
     },
     {
       "id": "FLW-16",
@@ -603,7 +603,7 @@
       "group": "FLW",
       "title": "Compensate",
       "ru": "компенсация saga",
-      "maturity": "L0"
+      "maturity": "L2"
     },
     {
       "id": "FLW-17",
@@ -629,7 +629,7 @@
       "group": "FLW",
       "title": "RemoveDuplicates",
       "ru": "дедупликация items",
-      "maturity": "L0"
+      "maturity": "L2"
     },
     {
       "id": "FLW-20",
@@ -1523,7 +1523,7 @@
       "group": "TIM",
       "title": "IntervalTrigger",
       "ru": "периодический запуск",
-      "maturity": "L0"
+      "maturity": "L2"
     },
     {
       "id": "TIM-03",
@@ -1531,7 +1531,7 @@
       "group": "TIM",
       "title": "ScheduleOnce",
       "ru": "однократно в заданное время",
-      "maturity": "L0"
+      "maturity": "L2"
     },
     {
       "id": "TIM-04",
@@ -1539,7 +1539,7 @@
       "group": "TIM",
       "title": "BusinessCalendar",
       "ru": "рабочие дни/праздники, ветвление",
-      "maturity": "L0"
+      "maturity": "L2"
     },
     {
       "id": "DOC-01",

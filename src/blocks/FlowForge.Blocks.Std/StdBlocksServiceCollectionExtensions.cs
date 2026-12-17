@@ -252,6 +252,19 @@ public static class StdBlocksServiceCollectionExtensions
         services.AddBlock<QrGenerateBlock>();
         services.AddBlock<QrDecodeBlock>();
 
+        // FLW (6) + TIM (3) + SCR (2) — §4.2/§4.5/§4.15, M5.1e — финал каталога
+        services.AddBlock<SequenceBlock>();
+        services.AddBlock<WhileBlock>();
+        services.AddBlock<BreakContinueBlock>();
+        services.AddBlock<ThrowBlock>();
+        services.AddBlock<CompensateBlock>();
+        services.AddBlock<RemoveDuplicatesBlock>();
+        services.AddBlock<IntervalTriggerBlock>();
+        services.AddBlock<ScheduleOnceBlock>();
+        services.AddBlock<BusinessCalendarBlock>();
+        services.AddBlock<CSharpScriptBlock>();
+        services.AddBlock<PowerShellBlock>();
+
         services.TryAddSingleton<ISmtpClient, SystemNetSmtpClient>();
         return services.AddBlockRegistry();
     }
