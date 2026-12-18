@@ -13,7 +13,7 @@
 | **Архитектура** | 13 логических сервисов, Clean Architecture + SOLID, конвейер блока из 10 middleware (§12) |
 | **Реестр блоков** | [registry/block-catalog.json](registry/block-catalog.json): 202 блока / 20 групп — **все реализованы (L2)** |
 | **DSL Сценария** | [schemas/workflow-dsl.schema.json](schemas/workflow-dsl.schema.json) (JSON Schema draft 2020-12) + [примеры](schemas/examples/) |
-| **Тесты** | 12 тест-проектов, **472 теста**, CI: build+tests + валидация артефактов (реестр/DSL/примеры) |
+| **Тесты** | 12 тест-проектов, **476 тестов**, CI: build+tests + валидация артефактов (реестр/DSL/примеры) |
 | **Спецификация** | [prompts/](prompts/): v3.1 (база) → v3.2 (+ раздел «20. Skills и Tools») |
 
 ## Карта репозитория
@@ -49,7 +49,7 @@ scripts/               Валидация артефактов (DSL/реестр
 
 ```bash
 dotnet build src/FlowForge.sln
-dotnet test src/FlowForge.sln                      # 472 теста
+dotnet test src/FlowForge.sln                      # 476 тестов
 dotnet run --project src/services/FlowForge.Gateway # REST /api/v1 + hubs; SQLite по умолчанию
 # наблюдаемость: docker compose -f infra/observability/docker-compose.yml up -d  (Grafana :3000)
 # нагрузка:      FLOWFORGE_BASE=http://localhost:5000 k6 run load/k6/runs.js

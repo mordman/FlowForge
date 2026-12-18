@@ -18,6 +18,7 @@ var config = builder.Configuration;
 builder.Services.AddHealthChecks();
 builder.Services.AddFlowForgeTelemetry();   // §11 M5.2a: OTel трейсы/метрики (OTLP по env)
 builder.Services.AddSignalR();
+builder.Services.AddOpenApi();   // §18-10: OpenAPI-документ /openapi/v1.json
 builder.Services.AddCors(o => o.AddDefaultPolicy(p => p.AllowAnyHeader().AllowAnyMethod().AllowAnyOrigin()));
 
 // persister первым: TryAdd сохраняет Db-реализации, InMemory-заглушки движка не overrides
@@ -71,6 +72,7 @@ builder.Services.AddSingleton<IRunEventNotifier, SignalRRunNotifier>();
 builder.Services.AddHostedService<SchedulerHostedService>();
 
 var app = builder.Build();
+app.MapOpenApi();   // GET /openapi/v1.json
 
 // схема БД (M1: EnsureCreated; версионные миграции — блок DB-15, M2)
 using (var scope = app.Services.CreateScope())
