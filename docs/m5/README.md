@@ -10,6 +10,7 @@
 | **M5.2a** | Наблюдаемость §11: OpenTelemetry в Gateway (ActivitySource/Meter FlowForge.Blocks + AspNetCore; OTLP по OTEL_EXPORTER_OTLP_ENDPOINT), тесты эмиссии InMemory-экспортёром, стек as code: otel-collector+prometheus+grafana (docker-compose, дашборд 7 панелей: executions/errors rate, p95 duration, успех%, ретраи, таймауты, HTTP) | ✅ |
 | **M5.2** | L3-hardening: HA, наблюдаемость §11, безопасность §13 | ⬜ |
 | **M5.2b** | Безопасность §13 escape-тесты: Roslyn-блок без файлов/сети (References ограничены), allow-list метрик §11.3 (run.id/block.id запрещены), root-jail FS — покрыт LocalFileStorageTests (M5.1b) | ✅ |
+| **M5.2c** | HA §9: сага-откат в RunExecutor — при Failed регистрации __compensations (FLW.Compensate) исполняются суб-сценариями в обратном порядке; сбой компенсации не маскирует исходную ошибку и не прерывает откат; успех/отмена откат не запускают | ✅ |
 | **M5.3** | Нагрузка k6, chaos, Grafana as code, документация | ⬜ |
 
 Ограничения (честно): ValidateSchema — подмножество JSON Schema; полный CSS-рендер

@@ -186,7 +186,7 @@ public sealed class RunExecutorTests
             => throw new InvalidOperationException("нет HTTP в тестах движка");
     }
 
-    private sealed class CaptureCheckpointStore : ICheckpointStore
+    internal sealed class CaptureCheckpointStore : ICheckpointStore
     {
         public List<BlockCheckpoint> Saved { get; } = [];
         public Task SaveAsync(BlockCheckpoint checkpoint, CancellationToken ct)
@@ -200,7 +200,7 @@ public sealed class RunExecutorTests
         }
     }
 
-    private sealed class EngineHarness
+    internal sealed class EngineHarness
     {
         public RunExecutor Executor { get; }
         public InMemoryRunStore RunStore { get; } = new();
@@ -211,7 +211,7 @@ public sealed class RunExecutorTests
         public EngineHarness(params IBlock[] blocks)
         {
             var services = new ServiceCollection();
-            RegisterDefaults(services);
+            EngineHarnessDefaults(services);
             services.AddBlockPipeline(p => { });
             services.AddBlockRegistry();
             foreach (var block in blocks)
@@ -232,7 +232,7 @@ public sealed class RunExecutorTests
                 Workflows);
         }
 
-        public static void RegisterDefaults(IServiceCollection services)
+        public static void EngineHarnessDefaults(IServiceCollection services)
         {
             services.AddSingleton<ICredentialResolver>(new FakeCredentialResolver());
             services.AddSingleton<IBinaryStore>(new FakeBinaryStore());
@@ -965,7 +965,7 @@ public sealed class RunExecutorTests
         var effect = new SideEffectBlock();
         var echo = new EchoBlock();
         var services = new ServiceCollection();
-        EngineHarness.RegisterDefaults(services);
+        EngineHarness.EngineHarnessDefaults(services);
         services.AddBlockPipelineDefaults();
         services.AddBlockPipeline(p => p.Use<IdempotencyCacheMiddleware>());
         services.AddBlockRegistry();
