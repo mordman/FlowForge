@@ -148,6 +148,7 @@ public sealed class RunExecutor(
             rc.State.Error = ex.Message;
             rc.State.FinishedAt = DateTimeOffset.UtcNow;
             rc.State.Log("run.failed", null, ex.Message);
+            await RunCompensationsAsync(rc, ct);   // §9 M5.2c: сага-откат
         }
         finally
         {
@@ -674,6 +675,52 @@ public sealed class RunExecutor(
             "INT.ApprovalRequest" => await ExecuteApprovalRequestAsync(rc, def, ct),
             _ => throw new InvalidOperationException($"неизвестный контейнер {def.Type}"),
         };
+
+
+    /// <summary>§9 M5.2c: сага-откат — при Failed исполняет регистрации из
+    /// workflow-переменной __compensations (FLW.Compensate) в обратном порядке;
+    /// каждая компенсация — суб-сценарий subWorkflowId с params. Ошибки
+    /// компенсаций логируются (run.compensation_failed) и не маскируют
+    /// исходную причину отказа; успех — run.compensated. Успех/отмена откат
+    /// не запускают.</summary>
+    private async Task RunCompensationsAsync(RunContext rc, CancellationToken ct)
+    {
+        if (!rc.Vars.TryGet("__compensations", out var value)
+            || value is not System.Text.Json.Nodes.JsonArray { Count: > 0 } registrations)
+            return;
+        rc.State.Log("run.compensating", null, $"компенсаций: {registrations.Count}");
+        for (var i = registrations.Count - 1; i >= 0; i--)
+        {
+            if (registrations[i] is not System.Text.Json.Nodes.JsonObject registration)
+                continue;
+            var nodeId = registration["nodeId"]?.GetValue<string>();
+            var subWorkflowId = registration["subWorkflowId"]?.GetValue<string>();
+            try
+            {
+                var nested = subWorkflowId is null
+                    ? null
+                    : await workflowRepository.GetAsync(subWorkflowId, null, ct);
+                if (nested is null)
+                    throw new KeyNotFoundException($"сценарий {subWorkflowId} не найден");
+                var parameters = registration["params"] as System.Text.Json.Nodes.JsonObject ?? [];
+                var options = new RunOptions(
+                    TenantId: rc.State.TenantId,
+                    UserId: rc.State.UserId,
+                    Trigger: null,
+                    InitialItems: [new Item(parameters.DeepClone().AsObject())]);
+                var nestedState = await ExecuteAsync(nested, options, rc.Depth + 1, ct);
+                if (nestedState.Status == RunStatus.Succeeded)
+                    rc.State.Log("run.compensated", nodeId, $"суб-сценарий {subWorkflowId}");
+                else
+                    rc.State.Log("run.compensation_failed", nodeId,
+                        $"суб-сценарий {subWorkflowId} → {nestedState.Status}: {nestedState.Error}");
+            }
+            catch (Exception ex)
+            {
+                rc.State.Log("run.compensation_failed", nodeId, $"{subWorkflowId}: {ex.Message}");
+            }
+        }
+    }
 
     private async Task<Dictionary<string, List<JsonObject>>> ExecuteSubWorkflowAsync(
         RunContext rc, GraphNodeDef def, CancellationToken ct)
