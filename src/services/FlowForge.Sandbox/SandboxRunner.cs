@@ -23,7 +23,8 @@ public sealed class SandboxRunner(IConfiguration config)
 
     public Task<SandboxOutcome> RunPythonAsync(
         string code, string? stdin, int timeoutMs, CancellationToken ct = default)
-        => RunCoreAsync("python3", ["-I", "-B", "main.py"],
+        // -X utf8: -I (isolated) игнорирует PYTHONUTF8, а без UTF-8-режима stdio идёт в OEM-кодировке
+        => RunCoreAsync("python3", ["-I", "-B", "-X", "utf8", "main.py"],
             scriptFile: code, stdin, timeoutMs, ct);
 
     public Task<SandboxOutcome> RunProcessAsync(
@@ -51,6 +52,8 @@ public sealed class SandboxRunner(IConfiguration config)
                 RedirectStandardError = true,
                 RedirectStandardInput = stdin is not null,
                 CreateNoWindow = true,
+                StandardOutputEncoding = Encoding.UTF8,
+                StandardErrorEncoding = Encoding.UTF8,
             };
             foreach (var argument in args)
                 psi.ArgumentList.Add(argument);
@@ -70,9 +73,15 @@ public sealed class SandboxRunner(IConfiguration config)
             }
 
             psi.EnvironmentVariables.Clear();   // секреты платформы не видны скрипту
-            psi.EnvironmentVariables["PATH"] = Environment.GetEnvironmentVariable("PATH") ?? "/usr/bin:/bin";
+            // ExpandEnvironmentVariables: литералы %…% в PATH вызывают warning Python 3.14 в stderr
+            psi.EnvironmentVariables["PATH"] = Environment.ExpandEnvironmentVariables(
+                Environment.GetEnvironmentVariable("PATH") ?? "/usr/bin:/bin");
             psi.EnvironmentVariables["LANG"] = "C.UTF-8";
             psi.EnvironmentVariables["HOME"] = workDir.FullName;
+            psi.EnvironmentVariables["PYTHONUTF8"] = "1";   // UTF-8 stdio и на Windows (иначе OEM-кодировка)
+            // Python 3.14 на Windows требует %LocalAppData%/%AppData% — даём sandbox-локальные
+            psi.EnvironmentVariables["LOCALAPPDATA"] = workDir.FullName;
+            psi.EnvironmentVariables["APPDATA"] = workDir.FullName;
 
             using var process = new Process { StartInfo = psi };
             process.Start();

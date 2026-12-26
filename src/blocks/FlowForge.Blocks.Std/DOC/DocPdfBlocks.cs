@@ -49,7 +49,7 @@ public sealed class HtmlToPdfBlock : IBlock
                 graphics.Dispose();
                 cursorY = 40.0;
             }
-            graphics.DrawString(line.Text, new PdfSharp.Drawing.XFont("DejaVu Sans", line.Size,
+            graphics.DrawString(line.Text, new PdfSharp.Drawing.XFont(DocFontSupport.ResolveFamilyName(), line.Size,
                 line.Bold ? PdfSharp.Drawing.XFontStyleEx.Bold : PdfSharp.Drawing.XFontStyleEx.Regular),
                 PdfSharp.Drawing.XBrushes.Black, 40, cursorY);
             cursorY += line.Size * 1.6;
