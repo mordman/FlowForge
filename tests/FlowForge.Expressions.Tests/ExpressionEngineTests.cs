@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json.Nodes;
 using FlowForge.Expressions;
 using Xunit;
@@ -153,22 +154,29 @@ public sealed class ExpressionEngineTests
     public void Execution_workflow_node_context(string expression, object expected)
         => Assert.Equal(expected, Engine.Evaluate(expression, Ctx()));
 
-    // ── 3. Даты (детерминированные: $now фиксируется контекстом) ────────────────
-    [Theory]
-    [InlineData("={{ $now.getFullYear() }}", 2026L)]
-    [InlineData("={{ $now.getMonth() }}", 11L)]          // 0-based
-    [InlineData("={{ $now.getHours() }}", 14L)]
-    [InlineData("={{ $today.getHours() }}", 0L)]
-    [InlineData("={{ $today.getDate() }}", 15L)]
-    public void Dates(string expression, object expected)
-        => Assert.Equal(expected, Engine.Evaluate(expression, Ctx()));
+    // ── 3. Даты: $now фиксируется контекстом; JS Date рендерит в таймзоне хоста ──
+    [Fact]
+    public void Dates_are_fixed_by_context_in_host_timezone()
+    {
+        var local = FixedNow.ToLocalTime();
+        Assert.Equal((long)local.Year, Engine.Evaluate("={{ $now.getFullYear() }}", Ctx()));
+        Assert.Equal((long)local.Month - 1, Engine.Evaluate("={{ $now.getMonth() }}", Ctx()));   // 0-based
+        Assert.Equal((long)local.Hour, Engine.Evaluate("={{ $now.getHours() }}", Ctx()));
+        Assert.Equal(0L, Engine.Evaluate("={{ $today.getHours() }}", Ctx()));
+        Assert.Equal((long)local.Day, Engine.Evaluate("={{ $today.getDate() }}", Ctx()));
+    }
 
-    [Theory]
-    [InlineData("={{ formatDate($now, 'yyyy-MM-dd') }}", "2026-12-15")]
-    [InlineData("={{ formatDate($now, 'HH:mm:ss') }}", "14:30:45")]
-    [InlineData("={{ formatDate($today, 'dd.MM.yyyy') }}", "15.12.2026")]
-    public void Format_date_helper(string expression, string expected)
-        => Assert.Equal(expected, Engine.Evaluate(expression, Ctx()));
+    [Fact]
+    public void Format_date_helper_uses_host_timezone()
+    {
+        var local = FixedNow.ToLocalTime();
+        Assert.Equal(local.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            Engine.Evaluate("={{ formatDate($now, 'yyyy-MM-dd') }}", Ctx()));
+        Assert.Equal(local.ToString("HH:mm:ss", CultureInfo.InvariantCulture),
+            Engine.Evaluate("={{ formatDate($now, 'HH:mm:ss') }}", Ctx()));
+        Assert.Equal(local.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture),
+            Engine.Evaluate("={{ formatDate($today, 'dd.MM.yyyy') }}", Ctx()));
+    }
 
     // ── 4. Хелперы: base64, хэши ────────────────────────────────────────────────
     [Theory]

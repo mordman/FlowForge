@@ -8,6 +8,8 @@ public sealed record ExpressionOptions
     public int MaxStatements { get; init; } = 10_000;
     public int MaxResultBytes { get; init; } = 1024 * 1024;
     public int MaxInterpolations { get; init; } = 64;
+    // без лимита глубокая рекурсия валит процесс stack overflow'ом до срабатывания MaxStatements
+    public int MaxRecursionDepth { get; init; } = 256;
 
     public static ExpressionOptions Default { get; } = new();
 }
