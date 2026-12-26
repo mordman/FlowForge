@@ -23,10 +23,12 @@
     <PackageReference Include="Cronos" Version="0.13.0" />
     <!-- §11 M5.2a: OpenTelemetry (Apache-2.0) -->
     <PackageReference Include="OpenTelemetry.Extensions.Hosting" Version="1.22.0" />
-    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.1" />
+    <!-- 10.0.16: Microsoft.OpenApi >= 2.13 (CVE-2026-49451 исправлен в 2.7.5) -->
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.16" />
     <PackageReference Include="OpenTelemetry.Instrumentation.AspNetCore" Version="1.21.0" />
     <PackageReference Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.22.0" />
-    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.1" />
+    <!-- §18-10: Scalar UI (MIT) — интерактивная документация /scalar поверх /openapi/v1.json -->
+    <PackageReference Include="Scalar.AspNetCore" Version="3.6.0" />
   </ItemGroup>
 
   <ItemGroup>

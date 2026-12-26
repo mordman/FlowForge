@@ -9,6 +9,8 @@
 | [ADR-0002](ADR-0002-dsl-json-schema.md) | DSL Сценария = JSON-документ, валидируемый **JSON Schema draft 2020-12** | принято (M0) |
 | [ADR-0003](ADR-0003-expression-engine.md) | Движок выражений — **Jint (BSD-2-Clause)** в песочнице | принято (M0) |
 | [ADR-0004](ADR-0004-durable-orchestration.md) | Durable-оркестрация — **собственная state machine на PostgreSQL** | принято (M0) |
+| [ADR-0005](ADR-0005-editor-canvas-mvp.md) | Канвас редактора — MVP на статических файлах Gateway (`/editor`) | принято (M1) |
+| [ADR-0006](ADR-0006-scalar-api-reference.md) | Интерактивная документация API — **Scalar (MIT)** поверх `/openapi/v1.json` | принято (M5.4) |
 
 Формат: Статус / Контекст / Решение / Альтернативы / Последствия. Новые ADR нумеруются сквозно,
 изменение решения = новый ADR со ссылкой на supersede.
