@@ -11,7 +11,7 @@
 3. `schemas/workflow-dsl.schema.json` — контракт DSL; изменения = миграция + ADR.
 4. `docs/adr/*` — принятые решения; новое нетривиальное решение = новый ADR (лицензии обязательны §15).
 5. `.agent/skills/*` (как делать) и `.agent/tools/*` (чем и по какому процессу).
-6. `sdk/FlowForge.Sdk` — конвейер §12 и контракты блоков; порядок middleware не меняется без ADR.
+6. `src/sdk/FlowForge.Blocks.Sdk` + `src/sdk/FlowForge.Blocks.Abstractions` — конвейер §12 и контракты блоков; порядок middleware не меняется без ADR.
 
 ## Ритуал этапа (§20.5)
 
@@ -38,11 +38,12 @@
 
 ```bash
 python3 scripts/validate_artifacts.py                        # DSL-схема + примеры + реестр 202/45/20
-dotnet build src/FlowForge.sln && dotnet test src/tests/FlowForge.Sdk.Tests   # пользователь/CI
+dotnet build src/FlowForge.sln && dotnet test src/FlowForge.sln   # пользователь/CI
 ```
 
-Санити-проверка solution: 17 проектов в sln, все csproj существуют на диске
-(13 сервисов + Domain + Contracts + Sdk + Sdk.Tests) — расхождение ломает сборку.
+Санити-проверка solution: 35 проектов в sln, все csproj существуют на диске
+(13 сервисов + 2 core + Blocks.Std + 2 SDK + 3 infra + Contracts + 12 тест-проектов + examples/InnValidator)
+— расхождение ломает сборку.
 
 ## Что не делать
 
