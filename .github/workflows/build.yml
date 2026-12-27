@@ -28,6 +28,27 @@ jobs:
           curl -sL https://github.com/prometheus/prometheus/releases/download/v3.4.1/prometheus-3.4.1.linux-amd64.tar.gz | tar xz --strip-components=1 prometheus-3.4.1.linux-amd64/promtool
           ./promtool check rules infra/observability/alerts.yml
 
+  client:
+    name: Клиент DevExtreme (§6): typecheck + тесты + сборка + e2e
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: client
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npx tsc --noEmit
+      - run: npx vitest run
+      - run: npx vite build
+      - name: Playwright chromium
+        run: npx playwright install chromium --with-deps
+      - run: npx playwright test --config e2e/playwright.config.ts
+
   dotnet:
     name: Build + tests (.NET 10)
     runs-on: ubuntu-latest
