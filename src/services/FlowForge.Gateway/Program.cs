@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using FlowForge.Storage;
 using FlowForge.Blocks;
 using FlowForge.Blocks.Std;
+using FlowForge.Expressions;
 using FlowForge.Gateway;
 using FlowForge.GraphEngine;
 using FlowForge.Persistence;
@@ -37,6 +38,7 @@ builder.Services.AddFlowForgeStorage(new StorageOptions   // IFileStorage для
         ?? Path.Combine(Path.GetTempPath(), "flowforge-storage"),
 });
 builder.Services.AddBlockRegistry();
+builder.Services.AddSingleton(new ExpressionEngine());   // M6: превью выражений в редакторе (§2, §6)
 builder.Services.AddFlowForgeOrchestrator();  // RunExecutor + TryAdd-порты
 
 // креды (write-only §7) как ICredentialResolver для движка + IDb/IHttp dev-порты
@@ -82,14 +84,6 @@ using (var scope = app.Services.CreateScope())
 }
 
 app.UseCors();
-app.UseStaticFiles();   // /editor/index.html — канвас MVP (ADR-0005)
-app.UseStaticFiles();   // /editor/index.html — канвас MVP (ADR-0005)
-app.UseStaticFiles();   // /editor/index.html — канвас MVP (ADR-0005)
-app.UseStaticFiles();   // /editor/index.html — канвас MVP (ADR-0005)
-app.UseStaticFiles();   // /editor/index.html — канвас MVP (ADR-0005)
-app.UseStaticFiles();   // /editor/index.html — канвас MVP (ADR-0005)
-app.UseStaticFiles();   // /editor/index.html — канвас MVP (ADR-0005)
-app.UseStaticFiles();   // /editor/index.html — канвас MVP (ADR-0005)
 app.UseStaticFiles();   // /editor/index.html — канвас MVP (ADR-0005)
 
 // ── /api/v1 (§14): 14 эндпоинтов M1 ─────────────────────────────────────
@@ -303,6 +297,84 @@ api.MapPost("/runs/{id}/resume", async (string id, RunExecutor executor, IRunSto
     var state = await Task.Run(() => executor.ResumeAsync(id));
     return Results.Ok(RunResponse.From(state));
 });
+
+// M6.0: каталог запусков для клиента (§6 «История запусков»: фильтры, пагинация).
+// GET /api/v1/runs?workflowId=&status=&page=&pageSize= — сводки по убыванию StartedAt.
+api.MapGet("/runs", async (
+    HttpContext http, IRunStore store) =>
+{
+    var q = http.Request.Query;
+    var workflowId = q.TryGetValue("workflowId", out var wf) && !string.IsNullOrWhiteSpace(wf) ? wf.ToString() : null;
+    var status = q.TryGetValue("status", out var st) && !string.IsNullOrWhiteSpace(st) ? st.ToString() : null;
+    int.TryParse(q.TryGetValue("page", out var pg) ? pg : "1", out var page);
+    int.TryParse(q.TryGetValue("pageSize", out var ps) ? ps : "25", out var pageSize);
+    page = Math.Max(1, page);
+    pageSize = Math.Clamp(pageSize, 1, 200);
+
+    var all = await store.ListAsync(workflowId);
+    RunStatus? statusFilter = null;
+    if (status is not null)
+    {
+        if (!Enum.TryParse<RunStatus>(status, true, out var parsed))
+            return Results.BadRequest(new { error = $"неизвестный статус: {status} (Pending|Running|Succeeded|Failed|Cancelled|Paused)" });
+        statusFilter = parsed;
+    }
+
+    var query = all.AsEnumerable();
+    if (statusFilter is not null)
+        query = query.Where(r => r.Status == statusFilter);
+    var total = query.Count();
+    IReadOnlyList<RunSummary> items = [.. query.OrderByDescending(r => r.StartedAt)
+        .Skip((page - 1) * pageSize).Take(pageSize)
+        .Select(RunSummary.From)];
+
+    return Results.Ok(new { total, page, pageSize, items });
+});
+
+// M6.0: превью выражений редактора (§2/§6): интерполяция {{ }} и полное поле ={{ }},
+// контекст редактора: $json (образец) + $vars/$params; секреты — [REDACTED] (Preview).
+api.MapPost("/expressions/evaluate", (
+    ExpressionEvaluateDto dto, ExpressionEngine engine) =>
+{
+    if (string.IsNullOrWhiteSpace(dto.Expression))
+        return Results.BadRequest(new { error = "expression обязателен" });
+
+    var ctx = new ExpressionContext
+    {
+        Json = dto.Json?.DeepClone().AsObject(),
+        Vars = dto.Vars ?? new Dictionary<string, object?>(),
+        Params = dto.Params ?? new Dictionary<string, object?>(),
+        WorkflowId = dto.WorkflowId ?? "",
+        NodeId = dto.NodeId ?? "",
+        Preview = true,   // §7: секреты в предпросмотре не раскрываются
+    };
+
+    try
+    {
+        var result = engine.EvaluateToNode(dto.Expression, ctx);
+        return Results.Ok(new { result = JsonNode.Parse(result?.ToJsonString() ?? "null") });
+    }
+    catch (Exception ex)
+    {
+        return Results.UnprocessableEntity(new { error = "EXPR_ERROR", message = ex.Message });
+    }
+});
+
+// M6.0 (§18-27): публичные вебхук-маршруты test/prod. Список маршрутов — из DSL-узлов
+// RCV.HttpWebhook (config.path); таблица webhook_routes — PG-схема (M1.3b).
+api.MapGet("/webhooks", async (IWorkflowRepository repo) =>
+{
+    var routes = await ListWebhookRoutesAsync(repo);
+    return Results.Ok(routes);
+});
+
+api.MapMethods("/webhooks/{route}", [HttpMethods.Get, HttpMethods.Post, HttpMethods.Put, HttpMethods.Patch, HttpMethods.Delete],
+    async (string route, HttpContext http, IWorkflowRepository repo, RunExecutor executor, IRunStore store) =>
+    await ReceiveWebhookAsync(route, http, repo, executor, store, test: false));
+
+api.MapMethods("/webhooks/test/{route}", [HttpMethods.Get, HttpMethods.Post, HttpMethods.Put, HttpMethods.Patch, HttpMethods.Delete],
+    async (string route, HttpContext http, IWorkflowRepository repo, RunExecutor executor, IRunStore store) =>
+    await ReceiveWebhookAsync(route, http, repo, executor, store, test: true));
 
 // 15-17. Формы и согласования (§4.16, M2.4): динамические формы (single-use подписанные
 // токены) + карточки согласований (quorum) + внешние события WaitEvent
@@ -532,12 +604,131 @@ static (WorkflowDefinition? Definition, string? Error) ParseWorkflow(JsonObject 
     }
 }
 
+// M6.0 (§18-27): маршруты вебхуков из DSL (RCV.HttpWebhook.config.path) — без отдельной таблицы.
+static async Task<IReadOnlyList<WebhookRouteDto>> ListWebhookRoutesAsync(IWorkflowRepository repo)
+{
+    var routes = new List<WebhookRouteDto>();
+    foreach (var wf in await repo.ListAsync())
+    {
+        foreach (var node in wf.Nodes.Where(n => n.Type == "RCV.HttpWebhook"))
+        {
+            var path = node.Config["path"]?.ToString();
+            if (string.IsNullOrWhiteSpace(path))
+                continue;
+            routes.Add(new WebhookRouteDto(
+                path,
+                wf.Id,
+                node.Id,
+                node.Config["method"]?.ToString() ?? "POST",
+                node.Config["responseMode"]?.ToString() ?? "lastNode"));
+        }
+    }
+    return routes;
+}
+
+// M6.0: приём внешнего вебхука: {route} (prod) / test/{route} (§18-27: раздельные URL).
+static async Task<IResult> ReceiveWebhookAsync(
+    string route, HttpContext http, IWorkflowRepository repo, RunExecutor executor,
+    IRunStore store, bool test)
+{
+    var routes = await ListWebhookRoutesAsync(repo);
+    var match = routes.FirstOrDefault(r => r.Route.Equals(route, StringComparison.OrdinalIgnoreCase));
+    if (match is null)
+        return Results.NotFound(new { error = $"вебхук-маршрут «{route}» не найден" });
+
+    var definition = await repo.GetAsync(match.WorkflowId);
+    if (definition is null)
+        return Results.NotFound(new { error = $"сценарий {match.WorkflowId} не найден" });
+
+    string? raw = null;
+    var hasBody = !HttpMethods.IsGet(http.Request.Method) && !HttpMethods.IsHead(http.Request.Method);
+    if (hasBody)
+        using (var reader = new StreamReader(http.Request.Body))
+            raw = await reader.ReadToEndAsync();
+
+    JsonNode? parsedBody = null;
+    if (!string.IsNullOrWhiteSpace(raw))
+    {
+        try { parsedBody = JsonNode.Parse(raw); }
+        catch (JsonException) { parsedBody = JsonValue.Create(raw); }
+    }
+
+    var trigger = new JsonObject
+    {
+        ["mode"] = test ? "test" : "prod",
+        ["method"] = http.Request.Method,
+        ["route"] = route,
+        ["query"] = JsonSerializer.SerializeToNode(
+            http.Request.Query.ToDictionary(kv => kv.Key, kv => kv.Value.ToString())),
+        ["headers"] = JsonSerializer.SerializeToNode(
+            http.Request.Headers.ToDictionary(kv => kv.Key, kv => kv.Value.ToString())),
+        ["body"] = parsedBody?.DeepClone(),
+    };
+
+    var runId = $"run-{Guid.NewGuid():N}"[..16];
+    _ = Task.Run(() => executor.ExecuteAsync(definition, new RunOptions(
+        RunId: runId,
+        Trigger: trigger,
+        InitialItems: parsedBody is JsonObject json
+            ? [new FlowForge.Blocks.Item(json)]
+            : [])));
+
+    if (match.ResponseMode == "onReceived")
+        return Results.Accepted($"/api/v1/runs/{runId}", new { runId, mode = match.ResponseMode, test });
+
+    // lastNode/responseNode: дождаться завершения и отдать сводку последнего выхода (§4.16)
+    for (var i = 0; i < 300; i++)   // ≤30 c
+    {
+        var state = await store.GetAsync(runId);
+        if (state?.Status is RunStatus.Succeeded or RunStatus.Failed or RunStatus.Cancelled)
+        {
+            var last = state.NodeStates.Values
+                .Where(n => n.Outputs.Count > 0)
+                .OrderByDescending(n => n.FinishedAt)
+                .FirstOrDefault();
+            return Results.Ok(new
+            {
+                runId,
+                mode = match.ResponseMode,
+                test,
+                status = state.Status.ToString(),
+                output = last?.Outputs.Values.SelectMany(v => v).LastOrDefault()?.ToJsonString() ?? "{}",
+            });
+        }
+        await Task.Delay(100);
+    }
+    return Results.Accepted($"/api/v1/runs/{runId}", new { runId, mode = match.ResponseMode, test, note = "timeout: run ещё выполняется" });
+}
+
 public sealed record ProjectDto(string? Id, string Name, string? Description);
 public sealed record ActivateDto(string? Version);
 public sealed record RunRequestDto(
     string WorkflowId, string? TenantId, string? UserId,
     Dictionary<string, object?>? Params,
     string? Environment = null);
+
+// M6.0: DTO клиента
+public sealed record ExpressionEvaluateDto(
+    string Expression,
+    JsonObject? Json,
+    Dictionary<string, object?>? Vars,
+    Dictionary<string, object?>? Params,
+    string? WorkflowId = null,
+    string? NodeId = null);
+public sealed record WebhookRouteDto(
+    string Route, string WorkflowId, string NodeId, string Method, string ResponseMode);
+public sealed record RunSummary(
+    string RunId, string WorkflowId, string WorkflowName, string Status,
+    DateTimeOffset StartedAt, DateTimeOffset? FinishedAt, string? Error,
+    int NodesTotal, int NodesSucceeded, int NodesFailed)
+{
+    public static RunSummary From(RunState s) => new(
+        s.RunId, s.WorkflowId, s.WorkflowName, s.Status.ToString(),
+        s.StartedAt, s.FinishedAt, s.Error,
+        s.NodeStates.Count,
+        s.NodeStates.Values.Count(n => n.Status == NodeStatus.Succeeded),
+        s.NodeStates.Values.Count(n => n.Status == NodeStatus.Failed));
+}
 public sealed record CredentialDto(
     string Kind, IReadOnlyDictionary<string, string> Fields);
 

@@ -1,6 +1,7 @@
 name: build
 
 on:
+  workflow_dispatch:
   push:
     branches: [main]
   pull_request:
@@ -16,6 +17,16 @@ jobs:
           python-version: "3.12"
       - run: pip install jsonschema
       - run: python scripts/validate_artifacts.py
+
+  alerts:
+    name: Alert-правила (promtool check rules, §11.6)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: promtool из релиза Prometheus
+        run: |
+          curl -sL https://github.com/prometheus/prometheus/releases/download/v3.4.1/prometheus-3.4.1.linux-amd64.tar.gz | tar xz --strip-components=1 prometheus-3.4.1.linux-amd64/promtool
+          ./promtool check rules infra/observability/alerts.yml
 
   dotnet:
     name: Build + tests (.NET 10)
