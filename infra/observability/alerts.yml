@@ -1,0 +1,81 @@
+# FlowForge — alert-правила Prometheus (§11.6, §18-15)
+# Метрики — OTel-реестр §11.3 (flowforge.block.*) через otel-collector → Prometheus-экспортёр
+# (имена нормализуются: точки → подчёркивания, гистограммы получают _seconds/_count).
+# Проверка: promtool check rules (CI, джоба alerts).
+groups:
+  - name: flowforge-execution
+    rules:
+      - alert: FlowForgeRunFailureRateHigh
+        expr: |
+          sum(rate(flowforge_block_errors_total[10m]))
+          /
+          clamp_min(sum(rate(flowforge_block_executions_total[10m])), 1e-9) > 0.05
+        for: 10m
+        labels:
+          severity: warning
+          service: flowforge
+        annotations:
+          summary: "Доля ошибочных исполнений блоков > 5% (10 мин)"
+          description: "Ошибки: {{ $value | humanizePercentage }} от исполнений. Инцидент-процедура: docs/m5/README.md."
+
+      - alert: FlowForgeRunErrorsAbsolute
+        expr: sum(rate(flowforge_block_errors_total[5m])) > 1
+        for: 5m
+        labels:
+          severity: critical
+          service: flowforge
+        annotations:
+          summary: "Поток ошибок блоков > 1/мин (5 мин)"
+          description: "Проверить каталог запусков /api/v1/runs?status=Failed и DLQ брокера."
+
+      - alert: FlowForgeBlockP95High
+        expr: histogram_quantile(0.95, sum(rate(flowforge_block_duration_seconds_bucket[10m])) by (le)) > 2
+        for: 10m
+        labels:
+          severity: warning
+          service: flowforge
+        annotations:
+          summary: "p95 длительности блока > 2 c"
+          description: "Профилировать медленные блоки по трейсам (block span, §11.4)."
+
+      - alert: FlowForgeBlockTimeouts
+        expr: sum(rate(flowforge_block_timeouts_total[10m])) > 0.1
+        for: 10m
+        labels:
+          severity: warning
+          service: flowforge
+        annotations:
+          summary: "Таймауты блоков > 6/час"
+          description: "Проверить timeoutMs-политики и внешние зависимости."
+
+      - alert: FlowForgeRetriesGrowing
+        expr: sum(rate(flowforge_block_retries_total[15m])) > 0.5
+        for: 15m
+        labels:
+          severity: warning
+          service: flowforge
+        annotations:
+          summary: "Постоянные ретраи блоков (> 30/час, 15 мин)"
+          description: "Устойчивая деградация зависимостей — проверить политики retry/circuit breaker."
+
+  - name: flowforge-availability
+    rules:
+      - alert: FlowForgeGatewayDown
+        expr: up{job="flowforge-otel"} == 0
+        for: 2m
+        labels:
+          severity: critical
+          service: flowforge
+        annotations:
+          summary: "Сбор метрик FlowForge (otel-collector) недоступен > 2 мин"
+          description: "SLO доступности ≥ 99.9% (§10): начать разбор инцидента, RTO ≤ 5 мин."
+
+      - alert: FlowForgeNoExecutions
+        expr: sum(rate(flowforge_block_executions_total[30m])) == 0 and on() sum(up{job="flowforge-otel"}) > 0
+        for: 30m
+        labels:
+          severity: warning
+          service: flowforge
+        annotations:
+          summary: "Нет исполнений блоков 30 минут при живом экспортёре"
+          description: "Возможна остановка планировщика/триггеров — проверить Scheduler/Polling."
