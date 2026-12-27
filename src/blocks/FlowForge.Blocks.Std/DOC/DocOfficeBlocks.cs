@@ -343,7 +343,7 @@ public sealed class WatermarkBlock : IBlock
         await stream.CopyToAsync(buffer, ct);
         buffer.Position = 0;
         using var image = Image.Load(buffer.ToArray());
-        var font = SystemFonts.CreateFont("DejaVu Sans", Math.Max(14, image.Width / 14));
+        var font = SystemFonts.CreateFont(DocFontSupport.ResolveFamilyName(), Math.Max(14, image.Width / 14));
         var brush = SixLabors.ImageSharp.Color.Black.WithAlpha(opacity);
         image.Mutate(x => x.DrawText(text, font, brush, new SixLabors.ImageSharp.PointF(16, image.Height - font.Size * 2)));
 

@@ -190,6 +190,7 @@ public sealed class ExpressionEngine
             o.TimeoutInterval(TimeSpan.FromMilliseconds(_options.CpuTimeoutMs));
             o.MaxStatements(_options.MaxStatements);
             o.LimitMemory(_options.MemoryLimitBytes);
+            o.LimitRecursion(_options.MaxRecursionDepth);
         });
         engine.SetValue("__base64", new Func<string, string>(Base64Encode));
         engine.SetValue("__base64Decode", new Func<string, string>(Base64Decode));

@@ -33,7 +33,7 @@ public sealed class SandboxApiTests
         });
 
         Assert.Equal(0, (int)outcome["exitCode"]!);
-        Assert.Equal("42\n{\"x\": 42}\n", (string?)outcome["stdout"]!);
+        Assert.Equal("42\n{\"x\": 42}\n", ((string?)outcome["stdout"]!).Replace("\r\n", "\n"));
         Assert.Equal("", (string?)outcome["stderr"]!);
         Assert.False((bool)outcome["timedOut"]!);
     }
@@ -101,11 +101,15 @@ public sealed class SandboxApiTests
         using var factory = CreateFactory();
         using var client = factory.CreateClient();
 
+        // echo — builtin cmd.exe, не exe: на Windows whitelisted-команда — python3
+        var (command, args) = OperatingSystem.IsWindows()
+            ? ("python3", new[] { "-c", "print('привет мир')" })
+            : ("echo", new[] { "привет", "мир" });
         var outcome = await PostAsync(client, "/api/v1/process", new
-        { command = "echo", args = new[] { "привет", "мир" }, timeoutMs = 5000 });
+        { command, args, timeoutMs = 5000 });
 
         Assert.Equal(0, (int)outcome["exitCode"]!);
-        Assert.Equal("привет мир\n", (string?)outcome["stdout"]!);
+        Assert.Equal("привет мир\n", ((string?)outcome["stdout"]!).Replace("\r\n", "\n"));
 
         var failed = await PostAsync(client, "/api/v1/process", new
         { command = "python3", args = new[] { "-I", "-B", "-c", "raise SystemExit(3)" },

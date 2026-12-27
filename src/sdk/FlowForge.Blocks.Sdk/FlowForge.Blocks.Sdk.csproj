@@ -18,9 +18,8 @@
     <!-- Polly v8: retry/circuit breaker в Polly.Core; concurrency limiter (bulkhead/throttle §1.4) в Polly.RateLimiting -->
     <PackageReference Include="Polly.Core" Version="8.5.0" />
     <PackageReference Include="Polly.RateLimiting" Version="8.5.0" />
-    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.0" />
-    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.0" />
-    <PackageReference Include="System.Diagnostics.DiagnosticSource" Version="10.0.0" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.16" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.16" />
   </ItemGroup>
 
 </Project>

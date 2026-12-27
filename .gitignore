@@ -16,6 +16,9 @@ artifacts/
 appsettings.*.local.json
 secrets/
 data/
+*.db
+*.db-shm
+*.db-wal
 
 # node
 node_modules/

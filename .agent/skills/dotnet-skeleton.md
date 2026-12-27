@@ -1,19 +1,28 @@
 # Skill: каркас .NET solution
 
-`src/FlowForge.sln`: 17 проектов — 13 сервисов (`src/services/*`) + `src/shared/FlowForge.Domain` +
-`src/shared/FlowForge.Contracts` + `sdk/FlowForge.Sdk` + `src/tests/FlowForge.Sdk.Tests`.
+`src/FlowForge.sln`: **35 проектов** — 13 сервисов (`src/services/*`) + 2 ядра
+(`src/core/GraphEngine`, `src/core/Expressions`) + `src/blocks/FlowForge.Blocks.Std` (202 блока) +
+2 SDK (`src/sdk/FlowForge.Blocks.Abstractions`, `src/sdk/FlowForge.Blocks.Sdk`) +
+3 infra (`src/infra/Persistence`, `src/infra/Storage`, `src/infra/Credentials`) +
+`src/shared/FlowForge.Contracts` + 12 тест-проектов (`tests/*`) +
+`examples/InnValidator` (CUSTOM-блок).
 
 ## Правила
 
-1. **Clean Architecture в каждом сервисе** (§8): `Domain → Application → Infrastructure → Api`,
-   зависимости только внутрь; ArchUnitNET в CI (M1). Слои физически появятся с M1 — пока Program.cs-скелет.
-2. **Co-hosting M1 допустим** в одном compose при сохранении контрактов: сервисы общаются через
-   шину/HTTP, не напрямую во внутренние слои соседа.
-3. **`sdk/FlowForge.Sdk`** — единственная точка расширения для блоков: блоки зависят только от
-   SDK-контрактов; сквозная функциональность — в конвейере §12 (`Pipeline.cs`), не в блоках.
-4. Таргет: `net10.0`, C# 14, `Nullable/ImplicitUsings` enable; общие свойства — `src/Directory.Build.props`.
-5. Порядок конвейера §12 покрыт тестом (архитектурный «pipeline order», §16) — трогать только через ADR.
+1. **Clean Architecture** (§8): зависимости только внутрь (`Contracts/Abstractions ← core ← blocks ← services`);
+   сервисы-скелеты M0 сосуществуют с co-host Gateway M1+ (границы сохраняются контрактами).
+2. **Co-hosting допустим** (§8): Gateway несёт REST + SignalR + шедулер; сервисы общаются через
+   контракты SDK/HTTP, не напрямую во внутренние слои соседа.
+3. **SDK — единственная точка расширения для блоков**: `FlowForge.Blocks.Abstractions` (контракты) +
+   `FlowForge.Blocks.Sdk` (конвейер §12, DI, реестр). Блоки зависят только от SDK;
+   сквозная функциональность — в конвейере (`BlockPipeline.cs`), не в блоках.
+4. Таргет: `net10.0`, C# 14 (`LangVersion 14`), `Nullable/ImplicitUsings` enable;
+   общие свойства задаются в каждом csproj (файла `Directory.Build.props` в репозитории нет).
+5. Порядок конвейера §12 покрыт тестом `tests/FlowForge.Core.Tests/PipelineOrderTests.cs` —
+   трогать только через ADR.
 6. **Санити до PR**: каждый проект в sln существует на диске (csproj по пути из sln-строки);
-   ProjectReference-пути разрешаются относительно csproj (сервисы: `..\..\shared\…`, `..\..\..\sdk\…`).
-7. В среде подготовки артефактов может не быть .NET SDK: пишем компилируемую форму, сборку
-   выполняет пользователь/CI — это фиксируется в отчёте этапа (не молча, §20.4).
+   ProjectReference-пути разрешаются относительно csproj (сервисы: `..\..\sdk\…`, `..\..\shared\…`;
+   тесты: `..\..\src\…`). Версии Microsoft.Extensions.*/EF Core выравниваются по всему sln
+   (рассинхрон = NU1605/NU1608).
+7. Сборка и тесты: `dotnet build src/FlowForge.sln` и `dotnet test src/FlowForge.sln`
+   (CI гоняет Release; локально допустим Debug). Недоступный SDK — фиксировать в отчёте (§20.4).

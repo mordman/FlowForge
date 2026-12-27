@@ -4,10 +4,11 @@
 
 ## Когда какая диаграмма
 
-| Тип | Когда | Где в M0 |
+| Тип | Когда | Где |
 |---|---|---|
 | `flowchart` | C4 Level 1/2 (системы/контейнеры), HA-топология | `docs/m0/architecture-c4.md` |
-| `sequenceDiagram` | Исполнение блока через конвейер §12, вебхук-респонд, DLQ-replay | `docs/m0/sequence-block-execution.md` |
+| `flowchart TB` + `classDef` | Сквозной call-flow с цветовыми слоями (клиенты/Gateway/ядро/блоки/БД/obs) | `docs/architecture/call-flow.md`, README |
+| `sequenceDiagram` | Исполнение блока через конвейер §12, жизненный цикл Run, вебхук-респонд, DLQ-replay | `docs/m0/sequence-block-execution.md`, `docs/architecture/call-flow.md` |
 | `stateDiagram-v2` | Жизненный цикл Run, активация триггера | `docs/m0/run-state-machine.md` |
 | `flowchart TB` | Зависимости проектов solution | `docs/m0/solution-structure.md` |
 

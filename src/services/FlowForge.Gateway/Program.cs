@@ -9,6 +9,7 @@ using FlowForge.GraphEngine;
 using FlowForge.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Scalar.AspNetCore;
 
 // FlowForge.Gateway — co-host M1 (§8): REST /api/v1 (§14) + SignalR /hubs/runs + Scheduler TIM-01.
 // YARP-выделение границы — M2; контракты остаются хостинг-независимыми.
@@ -75,6 +76,7 @@ builder.Services.AddHostedService<SchedulerHostedService>();
 
 var app = builder.Build();
 app.MapOpenApi();   // GET /openapi/v1.json
+app.MapScalarApiReference();   // GET /scalar — интерактивная документация API (§18-10, ADR-0006)
 
 // схема БД (M1: EnsureCreated; версионные миграции — блок DB-15, M2)
 using (var scope = app.Services.CreateScope())
@@ -92,13 +94,14 @@ var api = app.MapGroup("/api/v1").WithTags("FlowForge v1");
 
 // 1-2. Каталог блоков и справочник сервисов
 api.MapGet("/blocks", (BlockRegistry registry) => Results.Ok(registry.List()));
-api.MapGet("/health", () => Results.Ok(new { status = "ok", stage = "M1.3c" }));
+api.MapGet("/health", () => Results.Ok(new { status = "ok", stage = "M5" }));
 
 // 3-4. Проекты
 api.MapGet("/projects", async (FlowForgeDbContext db) =>
-    await db.Projects.OrderBy(p => p.Id).ToListAsync() is { } list
-        ? Results.Ok(list.Select(p => new { p.Id, p.Name, p.Description }))
-        : Results.Ok(Array.Empty<object>()));
+{
+    var list = await db.Projects.OrderBy(p => p.Id).ToListAsync();
+    return Results.Ok(list.Select(p => new { p.Id, p.Name, p.Description }));
+});
 api.MapPost("/projects", async (ProjectDto dto, FlowForgeDbContext db) =>
 {
     var entity = new ProjectEntity { Id = dto.Id ?? $"prj-{Guid.NewGuid():N}"[..16], Name = dto.Name, Description = dto.Description ?? "", CreatedAt = DateTime.UtcNow };
@@ -438,8 +441,18 @@ api.MapPost("/forms/{workflowId}/{nodeId}", async (
 
     answers["form"] = new JsonObject { ["workflowId"] = workflowId, ["nodeId"] = nodeId };
     var runId = $"run-{Guid.NewGuid():N}"[..16];
-    _ = Task.Run(() => executor.ExecuteAsync(definition, new RunOptions(
-        RunId: runId, Trigger: answers)));
+    _ = Task.Run(async () =>
+    {
+        try
+        {
+            await executor.ExecuteAsync(definition, new RunOptions(
+                RunId: runId, Trigger: answers));
+        }
+        catch
+        {
+            // статус фиксируется в RunState; события уйдут через BroadcastingRunStore
+        }
+    });
     return Results.Accepted($"/api/v1/runs/{runId}", new { runId, workflowId });
 });
 
@@ -581,12 +594,22 @@ app.MapPost("/internal/chat-runs", async (
         ["text"] = text,
     };
     var runId = $"run-{Guid.NewGuid():N}"[..16];
-    _ = Task.Run(() => executor.ExecuteAsync(definition, new RunOptions(
-        RunId: runId, Trigger: trigger)));
+    _ = Task.Run(async () =>
+    {
+        try
+        {
+            await executor.ExecuteAsync(definition, new RunOptions(
+                RunId: runId, Trigger: trigger));
+        }
+        catch
+        {
+            // статус фиксируется в RunState; события уйдут через BroadcastingRunStore
+        }
+    });
     return Results.Accepted($"/api/v1/runs/{runId}", new { runId, sessionId });
 }).AllowAnonymous();
 
-app.MapGet("/healthz", () => Results.Ok(new { service = "FlowForge.Gateway", stage = "M1.3c" }));
+app.MapGet("/healthz", () => Results.Ok(new { service = "FlowForge.Gateway", stage = "M5" }));
 
 await app.RunAsync();
 
