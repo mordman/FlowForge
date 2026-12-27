@@ -124,6 +124,7 @@ docs/m0..m5/           Архитектура и отчёты этапов; docs
 docs/architecture/     Сквозной call-flow (цветные Mermaid-диаграммы)
 schemas/               Workflow DSL 1.0 + примеры сценариев (валидируются в CI)
 client/               DevExtreme SPA-клиент (§6, ADR-0007): исходники + собранный dist (/app)
+src/clients/          Клиенты M6.2: FlowForge.ClientCore (net10.0) + FlowForge.Maui (Win/Android/iOS/macOS)
 registry/              Каталог 202 блоков (20 групп, L2) + маркет блоков
 src/                   FlowForge.sln (35 проектов):
   services/            13 сервисов; Gateway — co-host REST/SignalR/шедулер
@@ -155,6 +156,7 @@ dotnet run --project src/services/FlowForge.Gateway # http://localhost:5000
 | URL | Что это |
 |---|---|
 | `http://localhost:5000/app` | **клиент M6** — DevExtreme SPA: канвас, палитра, dxForm из JSON Schema, запуски, креды ([ADR-0007](docs/adr/ADR-0007-client-devextreme-canvas.md)) |
+| `src/clients/FlowForge.Maui` | **MAUI-клиент M6.2** — Win/Android/iOS/macCatalyst: сценарии, канвас, live-запуски, креды, RU/EN ([docs/m6](docs/m6/README.md)) |
 | `http://localhost:5000/editor/index.html` | канвас редактора (MVP, [ADR-0005](docs/adr/ADR-0005-editor-canvas-mvp.md)) |
 | `http://localhost:5000/scalar` | **Scalar UI** — интерактивная документация API (try-it-out) |
 | `http://localhost:5000/openapi/v1.json` | OpenAPI-документ (§18-10) |

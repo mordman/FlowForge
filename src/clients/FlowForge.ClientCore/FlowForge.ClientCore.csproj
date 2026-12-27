@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>FlowForge.ClientCore</RootNamespace>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <LangVersion>14</LangVersion>
+    <Description>FlowForge ClientCore — переносимое ядро клиентов (REST, DSL, канвас, pin, i18n, SignalR): используется веб-SPA-логикой и MAUI.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- SignalR-клиент /hubs/runs (live-статусы) — версии .NET 10 -->
+    <PackageReference Include="Microsoft.AspNetCore.SignalR.Client" Version="10.0.16" />
+  </ItemGroup>
+
+</Project>
