@@ -88,6 +88,20 @@ using (var scope = app.Services.CreateScope())
 app.UseCors();
 app.UseStaticFiles();   // /editor/index.html — канвас MVP (ADR-0005)
 
+// M6.1 (§6): DevExtreme SPA-клиент /app — собранный client/dist (ADR-0007);
+// без пересборки сервера: dist коммитится, сборку проверяет CI-джоба client.
+var clientDist = Path.Combine(builder.Environment.ContentRootPath, "..", "..", "..", "client", "dist");
+if (Directory.Exists(clientDist))
+{
+    app.UseStaticFiles(new StaticFileOptions
+    {
+        FileProvider = new Microsoft.Extensions.FileProviders.PhysicalFileProvider(clientDist),
+        RequestPath = "/app",
+    });
+    app.MapGet("/app", () => Results.Redirect("/app/index.html"))
+       .ExcludeFromDescription();
+}
+
 // ── /api/v1 (§14): 14 эндпоинтов M1 ─────────────────────────────────────
 
 var api = app.MapGroup("/api/v1").WithTags("FlowForge v1");

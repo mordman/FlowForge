@@ -11,6 +11,7 @@
 | [ADR-0004](ADR-0004-durable-orchestration.md) | Durable-оркестрация — **собственная state machine на PostgreSQL** | принято (M0) |
 | [ADR-0005](ADR-0005-editor-canvas-mvp.md) | Канвас редактора — MVP на статических файлах Gateway (`/editor`) | принято (M1) |
 | [ADR-0006](ADR-0006-scalar-api-reference.md) | Интерактивная документация API — **Scalar (MIT)** поверх `/openapi/v1.json` | принято (M5.4) |
+| [ADR-0007](ADR-0007-client-devextreme-canvas.md) | Клиент M6 — **DevExtreme SPA с кастомным SVG-канвасом** (license-ready: ключ инжектится без правок кода) | принято (M6.1) |
 
 Формат: Статус / Контекст / Решение / Альтернативы / Последствия. Новые ADR нумеруются сквозно,
 изменение решения = новый ADR со ссылкой на supersede.

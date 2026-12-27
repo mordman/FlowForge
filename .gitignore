@@ -23,6 +23,9 @@ data/
 # node
 node_modules/
 dist/
+# client/dist — поставка SPA (§6, ADR-0007): коммитится, Gateway раздаёт /app
+!client/dist/
+!client/dist/**
 
 # тесты и логи
 TestResults/

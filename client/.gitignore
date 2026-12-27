@@ -1,0 +1,7 @@
+# FlowForge client (§6, ADR-0007) — исходники; dist коммитится как поставка SPA.
+node_modules/
+test-results/
+playwright-report/
+.env.local
+.env
+*.log
