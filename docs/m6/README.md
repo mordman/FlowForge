@@ -55,11 +55,28 @@ Playwright e2e(4, route-mock `/api/v1`).
 превью выражения, тест-запуск со статусами узлов (Succeeded 2/2), история
 запусков (GET /runs), RU-локализация виджетов.
 
-## M6.2 — .NET MAUI-клиент (следующий срез)
+## M6.2 — .NET MAUI-клиент (PR #49)
 
-`src/clients/FlowForge.ClientCore` (net10.0; REST-клиент, DSL-модель, канвас-
-модель, pin, i18n RU/EN — юнит-тесты xUnit на ubuntu-CI) +
-`src/clients/FlowForge.Maui` (Windows/Android/iOS/macOS: вход, сценарии,
-SVG-канвас (GraphicsView), запуски со live-статусами, креды, настройки).
-Без DevExpress → **лицензия не требуется**. CI-джоба `maui` (windows-latest)
-собирает `-f net10.0-windows`.
+**Состав:**
+
+- `src/clients/FlowForge.ClientCore` (net10.0) — переносимое ядро:
+  REST-клиент `FlowForgeClient` (HttpClient, JSON), DTO M6.0+, DSL-модель
+  (from/to DSL, VisualGroups, авто-раскладка, палитра цветов 20 групп),
+  `UndoStack` (Try-семантика), `PinStore` (InMemory/File), SignalR
+  `RunsHubClient` (**Microsoft.AspNetCore.SignalR.Client 10.0.16** — CVE-2026-70159 закрыт),
+  локализация RU/EN. **29 xUnit-тестов** (ubuntu-CI, в основном sln).
+- `src/clients/FlowForge.Maui` — C#-only MAUI-приложение (без XAML, без DevExpress —
+  **лицензия не требуется**): TargetsFrameworks android/ios/maccatalyst/windows.
+  Возможности: сценарии (список → редактор), канвас на GraphicsView
+  (узлы/рёбра/группы, pan/pinch/tap-жесты, drag узлов, live-бейджи статусов запуска),
+  палитра блоков каталога (202), инспектор (заголовок + JSON-конфиг + валидация),
+  связи «источник ⇄ приёмник», VisualGroups, undo/redo, авто-раскладка,
+  режим Тест/Прод, запуск + детали run (узлы/порты/события, cancel/resume,
+  live: SignalR + поллинг), история запусков (фильтр статуса, пагинация),
+  креды write-only (список + upsert), настройки (сервер/токен/язык RU-EN).
+- CI: джоба `maui` (windows-latest): `dotnet workload install maui-windows` +
+  сборка `-f net10.0-windows`.
+
+**Верификация локально (Linux):** синтаксис всех 31 .cs — Roslyn-парсер (0 ошибок);
+ClientCore — 29/29 тестов; основной sln — 505/505. MAUI-головы (windows/android)
+собираются CI-джобой maui (Linux не умеет их целевые платформы — ограничение среды).
