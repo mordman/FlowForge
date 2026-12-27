@@ -85,8 +85,10 @@ public sealed class FlowForgeClient
     }
 
     // ── Запуски
-    public Task<JsonElement> StartRunAsync(string workflowId, string? environment = null, CancellationToken ct = default)
-        => PostAsync<JsonElement>("/api/v1/runs", new { workflowId, environment }, ct);
+    public Task<JsonElement> StartRunAsync(string workflowId, string? environment = null,
+        IReadOnlyDictionary<string, object?>? parameters = null, CancellationToken ct = default)
+        => PostAsync<JsonElement>("/api/v1/runs",
+            new { workflowId, environment, @params = parameters }, ct);
 
     public Task<RunResponse> GetRunAsync(string runId, CancellationToken ct = default)
         => GetAsync<RunResponse>($"/api/v1/runs/{Uri.EscapeDataString(runId)}", ct);

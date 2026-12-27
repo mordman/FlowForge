@@ -11,6 +11,7 @@ public sealed class RunDetailPage : ContentPage
     private readonly FlowCanvasView? _canvas;      // редактор: бейджи статусов на узлах
     private readonly CanvasModel? _model;
     private readonly Label _statusLabel = new() { FontAttributes = FontAttributes.Bold };
+    private readonly Label _errorLabel = new() { FontSize = 11, TextColor = Color.FromArgb("#dc2626"), IsVisible = false };
     private readonly ListView _nodesList;
     private readonly ListView _eventsList;
     private RunResponse? _state;
@@ -50,7 +51,6 @@ public sealed class RunDetailPage : ContentPage
         cancel.Clicked += async (_, _) => await SafeAsync(() => AppState.Client.CancelRunAsync(_runId));
         var resume = new Button { Text = Localization.T("run.resume"), FontSize = 12 };
         resume.Clicked += async (_, _) => await SafeAsync(() => AppState.Client.ResumeRunAsync(_runId));
-        var errorLabel = new Label { FontSize = 11, TextColor = Color.FromArgb("#dc2626"), IsVisible = false };
 
         Content = new VerticalStackLayout
         {
@@ -58,7 +58,7 @@ public sealed class RunDetailPage : ContentPage
             Children =
             {
                 _statusLabel,
-                errorLabel,
+                _errorLabel,
                 new HorizontalStackLayout { Spacing = 8, Margin = new Thickness(0, 6), Children = { cancel, resume } },
                 new Label { Text = Localization.T("run.nodes"), FontAttributes = FontAttributes.Bold, FontSize = 12 },
                 _nodesList,
@@ -71,6 +71,7 @@ public sealed class RunDetailPage : ContentPage
     protected override async void OnAppearing()
     {
         base.OnAppearing();
+        _polling = new CancellationTokenSource();   // повторное появление страницы: поллинг жив снова
         await RefreshAsync();
         _ = SubscribeHubAsync();
         _ = PollLoopAsync();
@@ -80,6 +81,7 @@ public sealed class RunDetailPage : ContentPage
     {
         base.OnDisappearing();
         _polling.Cancel();
+        _subscribed = false;   // при повторном появлении страницы подписка восстановится
         if (_hubListener is not null)
             AppState.Hub.Unsubscribe(_runId, _hubListener);
     }
@@ -124,6 +126,7 @@ public sealed class RunDetailPage : ContentPage
             var state = _state;
             MainThread.BeginInvokeOnMainThread(() =>
             {
+                _errorLabel.IsVisible = false;   // успешный опрос снимает ошибку
                 _statusLabel.Text = $"{state.Status} · {state.Nodes.Count(n => n.Status == "Succeeded")}/{state.Nodes.Count}";
                 _statusLabel.TextColor = state.Status switch
                 {
@@ -152,8 +155,12 @@ public sealed class RunDetailPage : ContentPage
         }
         catch (Exception ex)
         {
+            // ошибка фонового опроса — строчная подпись вместо лавины алертов (алерт только для действий)
             MainThread.BeginInvokeOnMainThread(() =>
-                DisplayAlert("FlowForge", ex.Message, "OK"));
+            {
+                _errorLabel.Text = ex.Message;
+                _errorLabel.IsVisible = true;
+            });
         }
     }
 

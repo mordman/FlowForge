@@ -7,6 +7,7 @@ export type RunEventListener = (ev: RunEventSignalr) => void;
 
 export class RunsHubClient {
   private connection?: HubConnection;
+  private starting?: Promise<void>;
   private readonly listeners = new Map<string, Set<RunEventListener>>();
 
   constructor(private baseUrl: string) {}
@@ -20,18 +21,39 @@ export class RunsHubClient {
       this.connection.on('run-event', (ev: RunEventSignalr) => {
         this.listeners.get(ev.runId)?.forEach((l) => l(ev));
       });
+      // Авто-reconnect выдаёт НОВЫЙ connectionId: членство в группах run-{id} на сервере
+      // не восстанавливается, поэтому активные подписки нужно повторить.
+      this.connection.onreconnected(() => { void this.resubscribeAll(); });
     }
     return this.connection;
+  }
+
+  private async resubscribeAll(): Promise<void> {
+    if (!this.connection) return;
+    for (const runId of [...this.listeners.keys()]) {
+      try {
+        await this.connection.send('Subscribe', runId);
+      } catch {
+        // повторим при следующей подписке или reconnect
+      }
+    }
+  }
+
+  private async ensureStarted(): Promise<HubConnection> {
+    const connection = this.ensureConnection();
+    // Один общий старт: параллельные подписки не устраивают гонку start()/send().
+    if (connection.state === 'Disconnected') {
+      this.starting = connection.start();
+    }
+    if (this.starting) await this.starting;
+    return connection;
   }
 
   async subscribe(runId: string, listener: RunEventListener): Promise<() => void> {
     const set = this.listeners.get(runId) ?? new Set<RunEventListener>();
     set.add(listener);
     this.listeners.set(runId, set);
-    const connection = this.ensureConnection();
-    if (connection.state === 'Disconnected') {
-      await connection.start();
-    }
+    const connection = await this.ensureStarted();
     await connection.send('Subscribe', runId);
     return () => {
       set.delete(listener);
@@ -43,5 +65,6 @@ export class RunsHubClient {
     this.listeners.clear();
     this.connection?.stop().catch(() => undefined);
     this.connection = undefined;
+    this.starting = undefined;
   }
 }

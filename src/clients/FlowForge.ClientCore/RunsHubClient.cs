@@ -6,6 +6,7 @@ namespace FlowForge.ClientCore;
 public sealed class RunsHubClient : IAsyncDisposable
 {
     private HubConnection? _connection;
+    private Task? _starting;
     private readonly string _baseUrl;
     private readonly Dictionary<string, HashSet<Action<RunEventSignalr>>> _listeners = [];
 
@@ -28,7 +29,20 @@ public sealed class RunsHubClient : IAsyncDisposable
             if (_listeners.TryGetValue(ev.RunId, out var set))
                 foreach (var listener in set) listener(ev);
         });
+        // Авто-reconnect выдаёт новый connectionId: группы run-{id} на сервере не
+        // восстанавливаются — после переподключения активные подписки повторяются.
+        _connection.Reconnected += _ => ResubscribeAllAsync();
         return _connection;
+    }
+
+    private async Task ResubscribeAllAsync()
+    {
+        if (_connection is null) return;
+        foreach (var runId in _listeners.Keys.ToList())
+        {
+            try { await _connection.SendAsync("Subscribe", runId); }
+            catch { /* повторим при следующей подписке или reconnect */ }
+        }
     }
 
     public async Task SubscribeAsync(string runId, Action<RunEventSignalr> listener, CancellationToken ct = default)
@@ -41,8 +55,12 @@ public sealed class RunsHubClient : IAsyncDisposable
         set.Add(listener);
 
         var connection = EnsureConnection();
+        // Единый старт для параллельных подписок: вторая SubscribeAsync в состоянии
+        // Connecting не вызывает SendAsync в неоткрытое соединение (гонка start/send).
         if (connection.State == HubConnectionState.Disconnected)
-            await connection.StartAsync(ct);
+            _starting = connection.StartAsync(ct);
+        if (_starting is not null)
+            await _starting;
         await connection.SendAsync("Subscribe", runId, ct);
     }
 
@@ -62,6 +80,7 @@ public sealed class RunsHubClient : IAsyncDisposable
         {
             await _connection.DisposeAsync();
             _connection = null;
+            _starting = null;
         }
     }
 }

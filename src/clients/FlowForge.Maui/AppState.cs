@@ -41,9 +41,13 @@ public static class AppState
         Preferences.Set(ServerUrlKey, serverUrl);
         Preferences.Set(TokenKey, token);
         Preferences.Set(LangKey, lang == Lang.En ? "en" : "ru");
+        var previousClient = Client;
+        var previousHub = Hub;
         Client = CreateClient();
         Hub = new RunsHubClient(serverUrl);
         SettingsChanged?.Invoke();
+        previousClient.Dispose();   // прежний HttpClient не переживает смену адреса
+        _ = previousHub.DisposeAsync();   // и hub-соединение тоже (не должен остаться жить параллельно)
     }
 
     private static FlowForgeClient CreateClient()
