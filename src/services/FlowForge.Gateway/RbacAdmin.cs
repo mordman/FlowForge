@@ -162,7 +162,7 @@ public sealed class RoleAccessStore(DbContextOptions<FlowForgeDbContext> options
             try
             {
                 using var db = new FlowForgeDbContext(options);
-                var rows = [.. db.RoleAccess.AsNoTracking().Where(r => r.TenantId == tenantId)];
+                var rows = db.RoleAccess.AsNoTracking().Where(r => r.TenantId == tenantId).ToList();
                 if (rows.Count == 0)
                 {
                     // пустая таблица: сидим дефолты (в memory) — админ сразу видит модель ролей
@@ -368,7 +368,7 @@ public sealed record RbacUser(string Id, string Login, IReadOnlyList<string> Rol
         var login = http.User.FindFirst("preferred_username")?.Value
                     ?? identity.Name
                     ?? id;
-        var roles = [.. http.User.FindAll(ClaimTypes.Role).Select(c => c.Value).Distinct(StringComparer.OrdinalIgnoreCase)];
+        var roles = http.User.FindAll(ClaimTypes.Role).Select(c => c.Value).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         return new RbacUser(id, login, roles);
     }
 }
@@ -429,7 +429,7 @@ public static class RbacAdminEndpoints
         admin.MapGet("/block-groups", (BlockRegistry registry) =>
         {
             var counts = registry.List()
-                .GroupBy(RoleAccessStore.GroupOf)
+                .GroupBy(b => RoleAccessStore.GroupOf(b.TypeId))
                 .ToDictionary(g => g.Key, g => g.Count(), StringComparer.OrdinalIgnoreCase);
             return Results.Ok(BlockGroupTitles.All.Select(g => new
             {

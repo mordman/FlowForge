@@ -80,7 +80,7 @@ public sealed class DbRunStore(DbContextOptions<FlowForgeDbContext> options) : I
                 counts[row.RunId] = (row.NodesTotal, row.NodesSucceeded, row.NodesFailed);
         }
 
-        var items = [.. page.Select(r =>
+        List<RunRow> items = [.. page.Select(r =>
         {
             var (nodesTotal, nodesSucceeded, nodesFailed) =
                 counts.TryGetValue(r.Id, out var c) ? c : (0, 0, 0);
