@@ -276,6 +276,102 @@ public sealed class RbacAdminTests
         Assert.Equal("test", (string)settings["authenticationMode"]!);
         Assert.Equal("sqlite", (string)settings["provider"]!);
     }
+    // ── follow-up A: H2/H3/M8 — сервисный секрет, свои запуски, capability-гварды ──
+
+    [Fact]
+    public async Task Internal_secret_guards_chat_surface()
+    {
+        using var factory = CreateFactory(new Dictionary<string, string?>
+        {
+            ["Authentication:Mode"] = "none",
+            ["Authentication:InternalSharedSecret"] = "svc-42",
+        });
+
+        using var anon = factory.CreateClient();
+        Assert.Equal(HttpStatusCode.Unauthorized,
+            (await anon.GetAsync("/internal/chat-triggers/wf-x/chat")).StatusCode);
+
+        using var wrong = factory.CreateClient();
+        wrong.DefaultRequestHeaders.Add("X-Internal-Token", "not-the-secret");
+        Assert.Equal(HttpStatusCode.Unauthorized,
+            (await wrong.GetAsync("/internal/chat-triggers/wf-x/chat")).StatusCode);
+
+        using var ok = factory.CreateClient();
+        ok.DefaultRequestHeaders.Add("X-Internal-Token", "svc-42");
+        // гвард пройден — дальше обычная логика: несуществующий чат → 404 (не 401)
+        Assert.Equal(HttpStatusCode.NotFound,
+            (await ok.GetAsync("/internal/chat-triggers/wf-x/chat")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Internal_without_secret_in_keycloak_mode_fails_closed()
+    {
+        using var factory = CreateFactory(new Dictionary<string, string?> { ["Authentication:Mode"] = "keycloak" });
+        using var client = factory.CreateClient();
+        var response = await client.GetAsync("/internal/chat-triggers/wf-x/chat");
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
+        Assert.Contains("INTERNAL_SECRET_REQUIRED", await response.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task Authenticated_user_sees_only_own_runs()
+    {
+        using var factory = CreateFactory(new Dictionary<string, string?> { ["Authentication:Mode"] = "test" });
+        using var integA = Client(factory, "integ-a", "integrator");
+        using var integB = Client(factory, "integ-b", "integrator");
+        using var admin = Client(factory, "root", "admin");
+
+        await SaveWorkflowOkAsync(integA, "wf-own-runs", ", { \"id\": \"etl\", \"type\": \"ETL.ParseJson\", \"version\": \"1.0.0\" }");
+
+        var run = await integA.PostAsJsonAsync("/api/v1/runs", new { workflowId = "wf-own-runs" });
+        Assert.Equal(HttpStatusCode.Accepted, run.StatusCode);
+        var runId = (string)JsonNode.Parse(await run.Content.ReadAsStringAsync())!["runId"]!;
+
+        // состояние пишется фоновым запуском — ждём, пока владелец увидит его (≤5 c)
+        for (var i = 0; i < 50 && (await integA.GetAsync($"/api/v1/runs/{runId}")).StatusCode == HttpStatusCode.NotFound; i++)
+            await Task.Delay(100);
+
+        Assert.NotEqual(HttpStatusCode.NotFound, (await integA.GetAsync($"/api/v1/runs/{runId}")).StatusCode);   // владелец видит
+        Assert.Equal(HttpStatusCode.NotFound, (await integB.GetAsync($"/api/v1/runs/{runId}")).StatusCode);   // чужой — 404, не раскрываем
+        Assert.NotEqual(HttpStatusCode.NotFound, (await admin.GetAsync($"/api/v1/runs/{runId}")).StatusCode);   // админ видит весь тенант
+
+        // список: integ-b не видит запуск integ-a
+        var listB = JsonNode.Parse(await integB.GetStringAsync("/api/v1/runs?pageSize=200")).AsObject();
+        Assert.False(listB["items"]!.AsArray().Any(i => (string?)i!["runId"]! == runId),
+            "integ-b не должен видеть запуск integ-a в списке");
+    }
+
+    [Fact]
+    public async Task Viewer_cannot_read_definitions_or_export_but_admin_can()
+    {
+        using var factory = CreateFactory(new Dictionary<string, string?> { ["Authentication:Mode"] = "test" });
+        using var admin = Client(factory, "root", "admin");
+        using var viewer = Client(factory, "viewer-1", "viewer");
+
+        await SaveWorkflowOkAsync(admin, "wf-export", ", { \"id\": \"etl\", \"type\": \"ETL.ParseJson\", \"version\": \"1.0.0\" }");
+
+        var detailDenied = await viewer.GetAsync("/api/v1/workflows/wf-export");
+        Assert.Equal(HttpStatusCode.Forbidden, detailDenied.StatusCode);
+        Assert.Contains("RBAC_EDIT_DENIED", await detailDenied.Content.ReadAsStringAsync());
+
+        var exportDenied = await viewer.GetAsync("/api/v1/workflows/wf-export/export");
+        Assert.Equal(HttpStatusCode.Forbidden, exportDenied.StatusCode);
+        Assert.Contains("RBAC_EXPORT_DENIED", await exportDenied.Content.ReadAsStringAsync());
+
+        var syncDenied = await viewer.PostAsJsonAsync("/api/v1/sync/export", new { });
+        Assert.Equal(HttpStatusCode.Forbidden, syncDenied.StatusCode);
+        Assert.Contains("RBAC_EXPORT_DENIED", await syncDenied.Content.ReadAsStringAsync());
+
+        var projectDenied = await viewer.PostAsJsonAsync("/api/v1/projects", new { name = "p1" });
+        Assert.Equal(HttpStatusCode.Forbidden, projectDenied.StatusCode);
+        Assert.Contains("RBAC_EDIT_DENIED", await projectDenied.Content.ReadAsStringAsync());
+
+        // админ: те же пути открыты (canEditWorkflows)
+        Assert.Equal(HttpStatusCode.OK, (await admin.GetAsync("/api/v1/workflows/wf-export")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await admin.GetAsync("/api/v1/workflows/wf-export/export")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await admin.PostAsJsonAsync("/api/v1/sync/export", new { })).StatusCode);
+        Assert.Equal(HttpStatusCode.Created, (await admin.PostAsJsonAsync("/api/v1/projects", new { name = "p1" })).StatusCode);
+    }
 }
 
 /// <summary>Заголовки TestAuthHandler (синхронизированы с TestAuth.cs).</summary>

@@ -24,6 +24,26 @@ var config = builder.Configuration;
 // keycloak (JWT Bearer против realm Keycloak) | test (X-Test-User/X-Test-Roles — только CI, TestAuth.cs)
 var authMode = config["Authentication:Mode"] ?? "none";
 
+// Follow-up A (H2, §8): сервисный секрет внутренней поверхности /internal/* (ChatGateway → Gateway).
+// Задан — обязателен заголовок X-Internal-Token; keycloak-режим без секрета — 503 (fail closed);
+// none/test без секрета — открыто, как в M0–M6 (dev-паритет; прод-предупреждение — M9).
+var internalSecret = config["Authentication:InternalSharedSecret"];
+
+// Follow-up A (H4, §13): allowlist клиентов Keycloak. У public-клиентов aud неинформативен
+// («account»), поэтому валидируется azp — клиент, получивший токен. Дефолт: клиенты платформы
+// (gateway + admin + SpaClientId из конфига); явный список — Authentication:Keycloak:AllowedClients (CSV).
+var allowedClients = new List<string>();
+if (config["Authentication:Keycloak:AllowedClients"] is { Length: > 0 } clientsCsv)
+    allowedClients.AddRange(clientsCsv.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+else
+{
+    allowedClients.Add("flowforge-gateway");
+    if (config["Authentication:Keycloak:SpaClientId"] is { Length: > 0 } spaClient)
+        allowedClients.Add(spaClient);
+    allowedClients.Add("flowforge-admin");   // Admin Panel (M7, admin/server/Program.cs)
+}
+var validateAzp = config["Authentication:Keycloak:DisableClientValidation"] != "true";   // явный opt-out
+
 builder.Services.AddHealthChecks();
 builder.Services.AddFlowForgeTelemetry();   // §11 M5.2a: OTel трейсы/метрики (OTLP по env)
 builder.Services.AddSignalR();
@@ -59,7 +79,18 @@ if (authMode == "keycloak")
                 o.TokenValidationParameters.ValidateAudience = false;   // public-клиенты Keycloak часто без aud
             o.Events = new JwtBearerEvents
             {
-                OnTokenValidated = ctx => { KeycloakClaims.AddRoleClaims(ctx); return Task.CompletedTask; },
+                OnTokenValidated = ctx =>
+                {
+                    KeycloakClaims.AddRoleClaims(ctx);
+                    // Follow-up A (H4, §13): azp-allowlist — токен должен быть выпущен клиенту платформы
+                    if (validateAzp && allowedClients.Count > 0)
+                    {
+                        var azp = ctx.Principal?.FindFirst("azp")?.Value ?? "";
+                        if (!allowedClients.Contains(azp, StringComparer.OrdinalIgnoreCase))
+                            ctx.Fail($"AZP_NOT_ALLOWED: токен выпущен клиенту «{azp}» вне allowlist ({string.Join(", ", allowedClients)}); задайте Authentication:Keycloak:AllowedClients или DisableClientValidation=true");
+                    }
+                    return Task.CompletedTask;
+                },
             };
         });
     builder.Services.AddAuthorization(o => o.AddPolicy("AdminOnly", p => p.RequireRole("admin")));
@@ -132,6 +163,21 @@ builder.Services.AddHostedService<SchedulerHostedService>();
 var app = builder.Build();
 app.MapOpenApi();   // GET /openapi/v1.json
 app.MapScalarApiReference();   // GET /scalar — интерактивная документация API (§18-10, ADR-0006)
+
+// Follow-up A (M9): прод с dev-дефолтами — громкие предупреждения в лог (поверхность не блокируем).
+if (app.Environment.IsProduction())
+{
+    if (authMode == "none")
+        app.Logger.LogWarning("FlowForge: Authentication:Mode=none в Production — поверхность API открыта (задайте keycloak)");
+    if (string.IsNullOrWhiteSpace(corsOrigins))
+        app.Logger.LogWarning("Cors:AllowedOrigins не задан в Production — CORS открыт для любых источников");
+    if (string.IsNullOrWhiteSpace(config["FlowForge:FormsSecret"]))
+        app.Logger.LogWarning("FlowForge:FormsSecret не задан в Production — токены форм/согласований подписаны dev-ключом (M6)");
+    if (authMode == "keycloak" && string.IsNullOrWhiteSpace(internalSecret))
+        app.Logger.LogWarning("Authentication:InternalSharedSecret не задан в keycloak-режиме — /internal/* отвечает 503 (сервисный токен ChatGateway→Gateway)");
+    if (authMode == "keycloak" && !validateAzp)
+        app.Logger.LogWarning("Authentication:Keycloak:DisableClientValidation=true — принимаются токены любого клиента realm (H4)");
+}
 
 // схема БД (M1: EnsureCreated; версионные миграции — блок DB-15, M2)
 using (var scope = app.Services.CreateScope())
@@ -229,8 +275,11 @@ api.MapGet("/projects", async (FlowForgeDbContext db) =>
     var list = await db.Projects.OrderBy(p => p.Id).ToListAsync();
     return Results.Ok(list.Select(p => new { p.Id, p.Name, p.Description }));
 });
-api.MapPost("/projects", async (ProjectDto dto, FlowForgeDbContext db) =>
+// M8 (§13, follow-up A): проекты — часть поверхности редактирования (гвард canEditWorkflows)
+api.MapPost("/projects", async (HttpContext http, ProjectDto dto, FlowForgeDbContext db, RoleAccessStore roleAccess) =>
 {
+    if (RbacUser.From(http) is { } user && !roleAccess.Capabilities(user.Roles).CanEditWorkflows)
+        return Results.Json(new { error = "RBAC_EDIT_DENIED", message = "роль без права создания проектов" }, statusCode: 403);
     var entity = new ProjectEntity { Id = dto.Id ?? $"prj-{Guid.NewGuid():N}"[..16], Name = dto.Name, Description = dto.Description ?? "", CreatedAt = DateTime.UtcNow };
     db.Projects.Add(entity);
     await db.SaveChangesAsync();
@@ -256,6 +305,7 @@ api.MapPost("/workflows", async (HttpContext http, JsonObject body, IWorkflowRep
 
 // 22-25. Окружения, Git-синк и шаблоны (§6, M2.5)
 var activeEnvironment = config["FlowForge:Environment"] ?? "dev";
+var tenantId = config["FlowForge:TenantId"] ?? "default";   // H3 (§13): тенант чтений запусков
 var syncDirectory = config["FlowForge:SyncDirectory"]
     ?? Path.Combine(Path.GetTempPath(), "flowforge-sync");
 var jsonIndented = new JsonSerializerOptions { WriteIndented = true };
@@ -263,8 +313,11 @@ var jsonIndented = new JsonSerializerOptions { WriteIndented = true };
 static IReadOnlyList<(string Id, string Title, string Description, JsonObject Dsl)> LoadTemplates()
     => [.. FlowForge.Gateway.Templates.List().Select(t => (t.Id, t.Title, t.Description, t.Dsl))];
 
-api.MapGet("/workflows/{id}/export", async (string id, IWorkflowRepository repo) =>
+api.MapGet("/workflows/{id}/export", async (HttpContext http, string id, IWorkflowRepository repo, RoleAccessStore roleAccess) =>
 {
+    // M8 (§13): экспорт DSL — гвард canEditWorkflows (как POST /sync/export)
+    if (RbacUser.From(http) is { } user && !roleAccess.Capabilities(user.Roles).CanEditWorkflows)
+        return Results.Json(new { error = "RBAC_EXPORT_DENIED", message = "роль без права экспорта сценариев" }, statusCode: 403);
     if (await repo.GetAsync(id) is not { } definition)
         return Results.NotFound(new { error = $"сценарий {id} не найден" });
     var json = definition.ToJson().ToJsonString(jsonIndented);
@@ -286,8 +339,11 @@ api.MapPost("/workflows/import", async (
         new { definition.Id, definition.Version, environments = definition.Environments?.Count ?? 0 });
 });
 
-api.MapPost("/sync/export", async (IWorkflowRepository repo) =>
+api.MapPost("/sync/export", async (HttpContext http, IWorkflowRepository repo, RoleAccessStore roleAccess) =>
 {
+    // M8 (§13): выгрузка всех сценариев тенанта — гвард canEditWorkflows (не viewer)
+    if (RbacUser.From(http) is { } user && !roleAccess.Capabilities(user.Roles).CanEditWorkflows)
+        return Results.Json(new { error = "RBAC_EXPORT_DENIED", message = "роль без права экспорта сценариев" }, statusCode: 403);
     Directory.CreateDirectory(syncDirectory);
     var exported = 0;
     foreach (var workflow in await repo.ListAsync())
@@ -367,10 +423,15 @@ api.MapPost("/templates/{id}/instantiate", async (
         new { definition.Id, definition.Version, template = id });
 });
 
-api.MapGet("/workflows/{id}", async (string id, IWorkflowRepository repo) =>
-    await repo.GetAsync(id) is { } definition
+api.MapGet("/workflows/{id}", async (HttpContext http, string id, IWorkflowRepository repo, RoleAccessStore roleAccess) =>
+{
+    // M8 (§13): полный DSL сценария — только ролям с правом редактирования (список имён — GET /workflows)
+    if (RbacUser.From(http) is { } user && !roleAccess.Capabilities(user.Roles).CanEditWorkflows)
+        return Results.Json(new { error = "RBAC_EDIT_DENIED", message = "роль без права чтения определений сценариев (список имён — GET /workflows)" }, statusCode: 403);
+    return await repo.GetAsync(id) is { } definition
         ? Results.Ok(definition.ToJson())
-        : Results.NotFound(new { error = $"сценарий {id} не найден" }));
+        : Results.NotFound(new { error = $"сценарий {id} не найден" });
+});
 
 api.MapPut("/workflows/{id}", async (HttpContext http, string id, JsonObject body, IWorkflowRepository repo, BlockRegistry registry, RoleAccessStore roleAccess) =>
 {
@@ -435,22 +496,25 @@ api.MapPost("/runs", async (HttpContext http, RunRequestDto dto, RunExecutor exe
     return Results.Accepted($"/api/v1/runs/{runId}", new { runId, workflowId = dto.WorkflowId });
 });
 
-api.MapGet("/runs/{id}", async (string id, IRunStore store) =>
-    await store.GetAsync(id) is { } state
-        ? Results.Ok(RunResponse.From(state))
-        : Results.NotFound(new { error = $"run {id} не найден" }));
-
-api.MapPost("/runs/{id}/cancel", async (string id, RunExecutor executor, IRunStore store) =>
+api.MapGet("/runs/{id}", async (HttpContext http, string id, IRunStore store) =>
 {
-    if (await store.GetAsync(id) is null)
+    // H3 (§13): чужой запуск не читаем (свой тенант + свой UserId либо админ) — 404, не раскрываем существование
+    if (await RunVisibleAsync(http, store, id, tenantId) is not { } state)
+        return Results.NotFound(new { error = $"run {id} не найден" });
+    return Results.Ok(RunResponse.From(state));
+});
+
+api.MapPost("/runs/{id}/cancel", async (HttpContext http, string id, RunExecutor executor, IRunStore store) =>
+{
+    if (await RunVisibleAsync(http, store, id, tenantId) is null)   // H3 (§13): чужой запуск не отменяем
         return Results.NotFound(new { error = $"run {id} не найден" });
     await executor.CancelAsync(id);
     return Results.Accepted($"/api/v1/runs/{id}", new { runId = id, action = "cancel" });
 });
 
-api.MapPost("/runs/{id}/resume", async (string id, RunExecutor executor, IRunStore store) =>
+api.MapPost("/runs/{id}/resume", async (HttpContext http, string id, RunExecutor executor, IRunStore store) =>
 {
-    if (await store.GetAsync(id) is null)
+    if (await RunVisibleAsync(http, store, id, tenantId) is null)   // H3 (§13): чужой запуск не возобновляем
         return Results.NotFound(new { error = $"run {id} не найден" });
     var state = await Task.Run(() => executor.ResumeAsync(id));
     return Results.Ok(RunResponse.From(state));
@@ -479,6 +543,8 @@ api.MapGet("/runs", async (
     }
 
     var query = all.AsEnumerable();
+    if (RbacUser.From(http) is { } user)   // H3 (§13): свой тенант + свои запуски (админ — весь тенант)
+        query = query.Where(r => CanSeeRun(user, r, tenantId));
     if (statusFilter is not null)
         query = query.Where(r => r.Status == statusFilter);
     var total = query.Count();
@@ -681,9 +747,9 @@ api.MapPost("/approvals/{token}", async (
 }).AllowAnonymous();
 
 api.MapPost("/runs/{id}/events", async (
-    string id, JsonObject body, RunExecutor executor, IRunStore store) =>
+    HttpContext http, string id, JsonObject body, RunExecutor executor, IRunStore store) =>
 {
-    var state = await store.GetAsync(id);
+    var state = await RunVisibleAsync(http, store, id, tenantId);   // H3 (§13): чужой запуск не возобновляем событием
     if (state is null)
         return Results.NotFound(new { error = $"run {id} не найден" });
     if (state.Status != RunStatus.Paused || state.WaitingNode is null)
@@ -721,8 +787,10 @@ app.MapHub<AgentHub>(AgentHub.Route);   // DeviceAgent reverse-tunnel (§8, M4.2
 // M3.4 (§8): чаты — в сервисе FlowForge.ChatGateway; движок работает через
 // контракты SDK (HttpChatSessionStore/HttpChatNotifier). Внутренняя поверхность:
 app.MapGet("/internal/chat-triggers/{workflowId}/{nodeId}", async (
-    string workflowId, string nodeId, IWorkflowRepository repo) =>
+    HttpContext http, string workflowId, string nodeId, IWorkflowRepository repo) =>
 {
+    if (InternalGuard(http, internalSecret, authMode) is { } denied)   // H2 (§8): сервисный секрет
+        return denied;
     var definition = await repo.GetAsync(workflowId);
     return definition?.Nodes.FirstOrDefault(n => n.Id == nodeId && n.Type == "INT.ChatTrigger") is null
         ? Results.NotFound(new { error = $"чат {workflowId}/{nodeId} не найден" })
@@ -730,9 +798,11 @@ app.MapGet("/internal/chat-triggers/{workflowId}/{nodeId}", async (
 }).AllowAnonymous();
 
 app.MapPost("/internal/chat-runs", async (
-    JsonObject body, IWorkflowRepository repo, RunExecutor executor,
+    HttpContext http, JsonObject body, IWorkflowRepository repo, RunExecutor executor,
     FlowForge.Blocks.IChatSessionStore chats) =>
 {
+    if (InternalGuard(http, internalSecret, authMode) is { } denied)   // H2 (§8): сервисный секрет
+        return denied;
     var workflowId = body["workflowId"]?.ToString();
     var nodeId = body["nodeId"]?.ToString();
     var sessionId = body["sessionId"]?.ToString();
@@ -804,6 +874,47 @@ static IResult? RbacEditGuard(HttpContext http, RoleAccessStore roleAccess, Work
     return denied.Count == 0
         ? null
         : Results.Json(new { error = "RBAC_BLOCK_DENIED", deniedBlocks = denied }, statusCode: 403);
+}
+
+// Follow-up A (H2, §8): сервисный секрет /internal/* — ChatGateway шлёт X-Internal-Token.
+// null — пропустить (none/test без секрета: dev-паритет M0–M6).
+static IResult? InternalGuard(HttpContext http, string? secret, string authMode)
+{
+    if (string.IsNullOrWhiteSpace(secret))
+        return authMode == "keycloak"
+            ? Results.Json(new
+            {
+                error = "INTERNAL_SECRET_REQUIRED",
+                message = "Authentication:Mode=keycloak требует Authentication:InternalSharedSecret (сервисный токен ChatGateway→Gateway)",
+            }, statusCode: 503)
+            : null;
+    var provided = http.Request.Headers["X-Internal-Token"].FirstOrDefault();
+    if (string.IsNullOrWhiteSpace(provided) || !FixedTimeEquals(provided, secret))
+        return Results.Json(new
+        {
+            error = "INTERNAL_UNAUTHORIZED",
+            message = "требуется верный заголовок X-Internal-Token (Authentication:InternalSharedSecret)",
+        }, statusCode: 401);
+    return null;
+}
+
+static bool FixedTimeEquals(string a, string b)
+    => System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(
+        System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(a)),
+        System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(b)));
+
+// Follow-up A (H3, §13): видимость запуска — свой тенант + свои запуски; админ — весь тенант.
+static bool IsAdmin(RbacUser user)
+    => user.Roles.Contains("admin", StringComparer.OrdinalIgnoreCase);
+
+static bool CanSeeRun(RbacUser user, RunState state, string tenantId)
+    => state.TenantId == tenantId && (IsAdmin(user) || state.UserId == user.Id);
+
+static async Task<RunState?> RunVisibleAsync(HttpContext http, IRunStore store, string id, string tenantId)
+{
+    if (await store.GetAsync(id) is not { } state)
+        return null;
+    return RbacUser.From(http) is { } user && !CanSeeRun(user, state, tenantId) ? null : state;
 }
 
 // M6.0 (§18-27): маршруты вебхуков из DSL (RCV.HttpWebhook.config.path) — без отдельной таблицы.
