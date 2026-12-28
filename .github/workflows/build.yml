@@ -49,6 +49,24 @@ jobs:
         run: npx playwright install chromium --with-deps
       - run: npx playwright test --config e2e/playwright.config.ts
 
+  admin-client:
+    name: "Панель управления (admin/client, M7): typecheck + тесты + сборка"
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: admin/client
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: admin/client/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npx tsc --noEmit
+      - run: npx vitest run
+      - run: npx vite build   # dist коммитится; джоба защищает от дрейфа исходников относительно поставки (ADR-0007/0008)
+
   maui:
     name: "MAUI-клиент (§6, M6.2): сборка net10.0-windows"
     runs-on: windows-latest
