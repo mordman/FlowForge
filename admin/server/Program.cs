@@ -17,6 +17,7 @@ var gatewayBase = (config["AdminPanel:Gateway"] ?? "http://localhost:5000").Trim
 
 builder.Services.AddHealthChecks();
 builder.Services.AddHttpClient();   // KeycloakAdminClient + прокси Gateway
+builder.Services.AddHttpClient<KeycloakAdminClient>();   // M7: Keycloak Admin REST (сервисная учётка — опционально)
 
 // ── Аутентификация: OIDC (keycloak) или открытый dev (none) ────────────────
 if (mode == "keycloak")
@@ -102,6 +103,11 @@ app.MapMethods("/admin/api/gateway/{**path}",
     ["GET", "POST", "PUT", "DELETE", "PATCH"], async (
     string path, HttpContext http, IHttpClientFactory factory) =>
 {
+    // {**path} может захватить абсолютный URI («https://…») — HttpRequestMessage с абсолютным
+    // RequestUri игнорирует BaseAddress и уйдёт на чужой хост вместе с Bearer-токеном (SSRF).
+    if (string.IsNullOrWhiteSpace(path) || Uri.TryCreate(path, UriKind.Absolute, out _))
+        return Results.BadRequest(new { error = "PATH_MUST_BE_RELATIVE" });
+
     using var client = factory.CreateClient();
     client.BaseAddress = new Uri(gatewayBase + "/api/v1/");
 

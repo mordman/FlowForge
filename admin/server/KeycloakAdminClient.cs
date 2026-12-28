@@ -1,0 +1,151 @@
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text.Json;
+
+namespace FlowForge.AdminPanel;
+
+// M7 (ADR-0008): Keycloak Admin REST — сервисная учётка (опционально). Включается конфигом
+// AdminPanel:Keycloak:AdminClientId/AdminClientSecret (клиент с правом manage-users); без них
+// эндпоинты панели возвращают 501 KEYCLOAK_NOT_CONFIGURED. Сервисный токен (client_credentials)
+// кешируется до истечения срока. Файл чинит компиляцию admin/server: Program.cs инъекцирует
+// KeycloakAdminClient, тип которого ранее отсутствовал в репозитории (PR #50/#51, вне sln/CI).
+
+/// <summary>Сервисная учётка Keycloak не настроена (AdminPanel:Keycloak:AdminClientId/Secret).</summary>
+public sealed class KeycloakNotConfiguredException : Exception
+{
+    public KeycloakNotConfiguredException()
+        : base("Keycloak Admin REST не настроен: задайте AdminPanel:Keycloak:AdminClientId/AdminClientSecret")
+    {
+    }
+}
+
+/// <summary>Пользователь realm для матрицы ролей панели.</summary>
+public sealed record KeycloakUser(string Id, string Username, string? Email, bool Enabled);
+
+/// <summary>Клиент Keycloak Admin REST (typed client: AddHttpClient&lt;KeycloakAdminClient&gt;()).</summary>
+public sealed class KeycloakAdminClient
+{
+    private readonly HttpClient _http;
+    private readonly string? _realm;
+    private readonly string? _clientId;
+    private readonly string? _clientSecret;
+
+    private readonly object _sync = new();
+    private string? _serviceToken;
+    private DateTimeOffset _tokenExpires = DateTimeOffset.MinValue;
+
+    public KeycloakAdminClient(HttpClient http, IConfiguration config)
+    {
+        _http = http;
+        _clientId = config["AdminPanel:Keycloak:AdminClientId"];
+        _clientSecret = config["AdminPanel:Keycloak:AdminClientSecret"];
+        var authority = config["AdminPanel:Keycloak:Authority"]?.TrimEnd('/');
+        var idx = authority?.IndexOf("/realms/", StringComparison.Ordinal) ?? -1;
+        if (authority is { Length: > 0 } && idx > 0)
+        {
+            _realm = authority[(idx + "/realms/".Length)..];
+            _http.BaseAddress = new Uri(authority[..idx] + "/");
+        }
+    }
+
+    private bool Configured
+        => _realm is { Length: > 0 } && _clientId is { Length: > 0 } && _clientSecret is { Length: > 0 };
+
+    private string RealmOrThrow()
+        => Configured ? _realm! : throw new KeycloakNotConfiguredException();
+
+    // ── сервисный токен (client_credentials, кеш до истечения) ───────────────
+
+    private async Task<string> GetServiceTokenAsync()
+    {
+        if (!Configured)
+            throw new KeycloakNotConfiguredException();
+        lock (_sync)
+        {
+            if (_serviceToken is { Length: > 0 } && DateTimeOffset.UtcNow < _tokenExpires.AddMinutes(-1))
+                return _serviceToken;
+        }
+
+        using var form = new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["grant_type"] = "client_credentials",
+            ["client_id"] = _clientId!,
+            ["client_secret"] = _clientSecret!,
+        });
+        using var response = await _http.PostAsync($"realms/{_realm}/protocol/openid-connect/token", form);
+        response.EnsureSuccessStatusCode();   // Keycloak недоступен / учётка отвергнута
+        using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var token = doc.RootElement.GetProperty("access_token").GetString()
+            ?? throw new InvalidOperationException("Keycloak: пустой access_token");
+        var expiresIn = doc.RootElement.TryGetProperty("expires_in", out var exp)
+                        && exp.ValueKind == JsonValueKind.Number
+            ? exp.GetDouble()
+            : 60;
+
+        lock (_sync)
+        {
+            _serviceToken = token;
+            _tokenExpires = DateTimeOffset.UtcNow.AddSeconds(expiresIn);
+        }
+        return token;
+    }
+
+    private async Task<HttpRequestMessage> RequestAsync(HttpMethod method, string url)
+    {
+        var request = new HttpRequestMessage(method, $"admin/realms/{RealmOrThrow()}/{url.TrimStart('/')}");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", await GetServiceTokenAsync());
+        return request;
+    }
+
+    // ── панель: пользователи realm и роли ────────────────────────────────────
+
+    /// <summary>Список пользователей realm (max=100): id/username/email/enabled.</summary>
+    public async Task<IReadOnlyList<KeycloakUser>> ListUsersAsync()
+    {
+        using var request = await RequestAsync(HttpMethod.Get, "users?max=100");
+        using var response = await _http.SendAsync(request);
+        response.EnsureSuccessStatusCode();
+        using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        return [.. doc.RootElement.EnumerateArray().Select(u => new KeycloakUser(
+            Id: u.TryGetProperty("id", out var id) ? id.GetString() ?? "" : "",
+            Username: u.TryGetProperty("username", out var name) ? name.GetString() ?? "" : "",
+            Email: u.TryGetProperty("email", out var email) ? email.GetString() : null,
+            Enabled: u.TryGetProperty("enabled", out var enabled) && enabled.GetBoolean()))];
+    }
+
+    /// <summary>Назначить realm-роль пользователю (роль должна существовать в Keycloak).</summary>
+    public async Task AssignRealmRoleAsync(string userId, string role)
+    {
+        var representation = await GetRoleRepresentationAsync(role);
+        using var request = await RequestAsync(HttpMethod.Post, $"users/{userId}/role-mappings/realm");
+        request.Content = JsonContent.Create(new[] { representation });
+        using var response = await _http.SendAsync(request);
+        response.EnsureSuccessStatusCode();
+    }
+
+    /// <summary>Снять realm-роль у пользователя.</summary>
+    public async Task RemoveRealmRoleAsync(string userId, string role)
+    {
+        var representation = await GetRoleRepresentationAsync(role);
+        using var request = await RequestAsync(HttpMethod.Delete, $"users/{userId}/role-mappings/realm");
+        request.Content = JsonContent.Create(new[] { representation });
+        using var response = await _http.SendAsync(request);
+        response.EnsureSuccessStatusCode();
+    }
+
+    private async Task<Dictionary<string, object?>> GetRoleRepresentationAsync(string role)
+    {
+        using var request = await RequestAsync(HttpMethod.Get, $"roles/{role}");
+        using var response = await _http.SendAsync(request);
+        response.EnsureSuccessStatusCode();
+        using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var root = doc.RootElement;
+        return new Dictionary<string, object?>   // минимальное представление для role-mappings
+        {
+            ["id"] = root.ValueKind == JsonValueKind.Object && root.TryGetProperty("id", out var id)
+                ? id.GetString()
+                : null,
+            ["name"] = role,
+        };
+    }
+}

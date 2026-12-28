@@ -41,8 +41,8 @@ python3 scripts/validate_artifacts.py                        # DSL-схема + 
 dotnet build src/FlowForge.sln && dotnet test src/FlowForge.sln   # пользователь/CI
 ```
 
-Санити-проверка solution: 35 проектов в sln, все csproj существуют на диске
-(13 сервисов + 2 core + Blocks.Std + 2 SDK + 3 infra + Contracts + 12 тест-проектов + examples/InnValidator)
+Санити-проверка solution: 37 проектов в sln, все csproj существуют на диске (admin/server — AdminPanel M7 — вне sln, собирается отдельным CI-шагом)
+(13 сервисов + 2 core + Blocks.Std + 2 SDK + 3 infra + Contracts + ClientCore + 13 тест-проектов + examples/InnValidator; MAUI и AdminPanel — вне sln, собираются отдельными CI-шагами)
 — расхождение ломает сборку.
 
 ## Что не делать
