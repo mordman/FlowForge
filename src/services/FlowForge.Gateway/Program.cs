@@ -137,14 +137,21 @@ builder.Services.TryAddSingleton<FlowForge.Blocks.IPermissionEvaluator, AllowAll
 builder.Services.AddSingleton(sp => new RoleAccessStore(
     sp.GetRequiredService<DbContextOptions<FlowForgeDbContext>>(),
     config["FlowForge:TenantId"] ?? "default"));
+// Follow-up D (M7+, ADR-0009): pub/sub-инвалидация кеша политик между репликами —
+// опрос БД-эпохи (Rbac:PolicyCachePollSeconds, дефолт 5 c; 0 — выкл)
+builder.Services.AddHostedService<RoleAccessCacheInvalidator>();
 
 builder.Services.AddSingleton<FlowForge.Blocks.IDbProviderFactory, ThrowingDbFactory>();
 // Follow-up C (M6): секрет форм/согласований — вычисляем один раз: прод без конфига (dev-ключ) — fail-fast ниже
 var formsSecret = config["FlowForge:FormsSecret"] ?? "flowforge-forms-dev";
-builder.Services.AddSingleton(new InMemoryFormTicketStore(   // формы/согласования §4.16 (M2.4)
+// Follow-up D (M6, §4.16, ADR-0009): тикеты форм/согласований — persist в form_tickets:
+// рестарт Gateway не теряет открытые карточки; легаси-БД без таблицы — in-memory фолбэк
+builder.Services.AddSingleton(sp => new DbFormTicketStore(
+    sp.GetRequiredService<DbContextOptions<FlowForgeDbContext>>(),
+    config["FlowForge:TenantId"] ?? "default",
     formsSecret));
 builder.Services.AddSingleton<FlowForge.Blocks.IFormTicketStore>(
-    sp => sp.GetRequiredService<InMemoryFormTicketStore>());
+    sp => sp.GetRequiredService<DbFormTicketStore>());
 builder.Services.AddHttpClient();   // System.Net.Http.IHttpClientFactory для HttpChatStores
 builder.Services.AddSingleton<FlowForge.Blocks.IChatSessionStore, HttpChatSessionStore>();   // §8, M3.4 → ChatGateway
 builder.Services.AddSingleton<FlowForge.Blocks.IChatNotifier, HttpChatNotifier>();
@@ -218,7 +225,7 @@ if (Directory.Exists(clientDist))
        .ExcludeFromDescription();
 }
 
-// ── /api/v1 (§14): 14 эндпоинтов M1 + M6.0 + M7 (§13: гварды ролей) ─────
+// ── /api/v1 (§14): 14 эндпоинтов M1 + M6.0 + M7 (§13: гварды ролей) ───────────────────────────────
 
 var api = app.MapGroup("/api/v1").WithTags("FlowForge v1");
 if (authMode != "none")
@@ -621,8 +628,9 @@ api.MapMethods("/webhooks/test/{route}", [HttpMethods.Get, HttpMethods.Post, Htt
 // 15-17. Формы и согласования (§4.16, M2.4): динамические формы (single-use подписанные
 // токены) + карточки согласований (quorum) + внешние события WaitEvent.
 // M7: публичные (владелец подписанного токена), auth-режим не закрывает.
+// Follow-up D (M6, ADR-0009): IFormTicketStore = DbFormTicketStore (persist в form_tickets).
 api.MapGet("/forms/{workflowId}/{nodeId}", async (
-    string workflowId, string nodeId, IWorkflowRepository repo, InMemoryFormTicketStore forms) =>
+    string workflowId, string nodeId, IWorkflowRepository repo, FlowForge.Blocks.IFormTicketStore forms) =>
 {
     var definition = await repo.GetAsync(workflowId);
     var node = definition?.Nodes.FirstOrDefault(n => n.Id == nodeId && n.Type == "INT.FormTrigger");
@@ -657,7 +665,7 @@ api.MapGet("/forms/{workflowId}/{nodeId}", async (
 
 api.MapPost("/forms/{workflowId}/{nodeId}", async (
     string workflowId, string nodeId, JsonObject body,
-    IWorkflowRepository repo, RunExecutor executor, InMemoryFormTicketStore forms) =>
+    IWorkflowRepository repo, RunExecutor executor, FlowForge.Blocks.IFormTicketStore forms) =>
 {
     var token = body["token"]?.ToString();
     var answers = body["answers"] as JsonObject;
@@ -696,7 +704,7 @@ api.MapPost("/forms/{workflowId}/{nodeId}", async (
     return Results.Accepted($"/api/v1/runs/{runId}", new { runId, workflowId });
 }).AllowAnonymous();
 
-api.MapGet("/approvals/{token}", async (string token, InMemoryFormTicketStore forms) =>
+api.MapGet("/approvals/{token}", async (string token, FlowForge.Blocks.IFormTicketStore forms) =>
 {
     var ticket = await forms.GetAsync(token);
     if (ticket is null)
@@ -718,7 +726,7 @@ api.MapGet("/approvals/{token}", async (string token, InMemoryFormTicketStore fo
 }).AllowAnonymous();
 
 api.MapPost("/approvals/{token}", async (
-    string token, JsonObject body, RunExecutor executor, InMemoryFormTicketStore forms) =>
+    string token, JsonObject body, RunExecutor executor, FlowForge.Blocks.IFormTicketStore forms) =>
 {
     var ticket = await forms.GetAsync(token);
     if (ticket is null)
@@ -749,6 +757,12 @@ api.MapPost("/approvals/{token}", async (
     {
         return Results.Conflict(new { error = ex.Message });
     }
+
+    // Follow-up D (M6, ADR-0009): DbFormTicketStore возвращает снимки (InMemory мутировал
+    // общий список) — перечитываем тикет, чтобы кворум считался по накопленным решениям
+    ticket = await forms.GetAsync(token);
+    if (ticket is null)
+        return Results.NotFound(new { error = "карточка не найдена" });
 
     if (ticket.Decisions.Count < ticket.Quorum)
         return Results.Ok(new
@@ -796,7 +810,8 @@ api.MapGet("/credentials", async (DbCredentialHub hub) =>
 // M7 (§13, ADR-0008): админ-поверхность — роли/доступы к блокам, каталог групп, настройки.
 // Потребляется Admin Panel (admin/) и /auth/whoami. Прод: политика AdminOnly (роль admin);
 // dev (mode=none) — открыто, как остальная поверхность M0–M6.
-RbacAdminEndpoints.Map(api, app.Services.GetRequiredService<RoleAccessStore>(), authMode, config);
+RbacAdminEndpoints.Map(api, app.Services.GetRequiredService<RoleAccessStore>(), authMode, config,
+    app.Services.GetRequiredService<DbFormTicketStore>());   // follow-up D: storage форм в /admin/settings
 
 app.MapHub<RunsHub>(RunsHub.Route);   // чаты: /hubs/chat — в FlowForge.ChatGateway
 app.MapHub<AgentHub>(AgentHub.Route);   // DeviceAgent reverse-tunnel (§8, M4.2)

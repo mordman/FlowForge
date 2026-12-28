@@ -10,7 +10,8 @@ namespace FlowForge.Gateway.Tests;
 
 /// <summary>M2.4a — API форм и согласований (§4.16): подписанные single-use токены,
 /// submit формы запускает run, карточка собирает quorum и возобновляет run,
-/// POST /runs/{id}/events валидирует ключ ожидаемого события.</summary>
+/// POST /runs/{id}/events валидирует ключ ожидаемого события.
+/// Follow-up D (M6, ADR-0009): тикеты — DbFormTicketStore (persist в form_tickets).</summary>
 public sealed class FormsApiTests
 {
     private static WebApplicationFactory<Program> CreateFactory()
@@ -157,7 +158,8 @@ public sealed class FormsApiTests
         var runId = (string)started["runId"]!;
         await WaitForStatusAsync(client, runId, "Paused");           // ждёт согласования
 
-        var forms = factory.Services.GetRequiredService<FlowForge.Blocks.InMemoryFormTicketStore>();
+        // follow-up D: тикеты в БД — находим карточку через IFormTicketStore из DI
+        var forms = factory.Services.GetRequiredService<FlowForge.Blocks.IFormTicketStore>();
         var ticket = await forms.FindAsync(runId, "approval:approval");
         Assert.NotNull(ticket);
 
@@ -206,6 +208,6 @@ public sealed class FormsApiTests
             eventKey = "user-input",
             answer = 42,
         });
-        Assert.Equal("Succeeded", (string)resumed["status"]!);    // run завершён
+        Assert.Equal("Succeeded", (string?)resumed["status"]!);    // run завершён
     }
 }

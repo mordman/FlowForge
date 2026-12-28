@@ -79,6 +79,26 @@ CREATE TABLE effect_journal (
 );
 
 
+CREATE TABLE form_tickets (
+    "Token" character varying(64) NOT NULL,
+    "TenantId" text NOT NULL,
+    "WorkflowId" text NOT NULL,
+    "RunId" text,
+    "NodeId" text NOT NULL,
+    "EventKey" text NOT NULL,
+    "Kind" text NOT NULL,
+    "Title" text NOT NULL,
+    "FieldsJson" text NOT NULL,
+    "OptionsJson" text NOT NULL,
+    "Quorum" integer NOT NULL,
+    "DecisionsJson" text NOT NULL,
+    "Used" boolean NOT NULL,
+    "ExpiresAt" timestamp with time zone NOT NULL,
+    "IssuedAt" timestamp with time zone NOT NULL,
+    CONSTRAINT "PK_form_tickets" PRIMARY KEY ("Token")
+);
+
+
 CREATE TABLE idempotency_records (
     "Key" text NOT NULL,
     "TenantId" text NOT NULL,
@@ -243,6 +263,12 @@ CREATE INDEX "IX_checkpoints_RunId" ON checkpoints ("RunId");
 
 
 CREATE INDEX "IX_effect_journal_RunId" ON effect_journal ("RunId");
+
+
+CREATE INDEX "IX_form_tickets_ExpiresAt" ON form_tickets ("ExpiresAt");
+
+
+CREATE INDEX "IX_form_tickets_RunId" ON form_tickets ("RunId");
 
 
 CREATE INDEX "IX_idempotency_records_ExpiresAt" ON idempotency_records ("ExpiresAt");

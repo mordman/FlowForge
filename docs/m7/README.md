@@ -1,8 +1,8 @@
 # M7 — Аутентификация, RBAC §13 и панель управления (отчёт этапа)
 
-> Отчёт этапа M7 и плана исправлений по его итогам. История поставки — PR #48–#55.
+> Отчёт этапа M7 и плана исправлений по его итогам. История поставки — PR #48–#56.
 > Ревью-документы этапа: `code-review-2026-12-28.md`, `security-fixes-2026-12-28.md`,
-> `perf-fixes-2026-12-28.md` — этот README связывает их в целое.
+> `perf-fixes-2026-12-28.md`, `followups-2026-12-28.md` — этот README связывает их в целое.
 
 ## Состав этапа (§13 ТЗ + delivery M6.2/M7)
 
@@ -13,6 +13,8 @@
 | Клиенты | DevExtreme SPA (`client/`, §6) и MAUI (`src/clients/`) | PR #48, #49 |
 | Панель управления | `admin/server` (OIDC + прокси + Keycloak Admin REST) + `admin/client` (React: обзор, матрица ролей, пользователи) | PR #51, #55 |
 | Keycloak-стенд | compose-профиль `security` + realm-экспорт (5 ролей, клиенты, сервисная учётка) | PR #55 |
+| Тикеты форм/согласований | persist в `form_tickets` (DbFormTicketStore, ADR-0009): рестарт Gateway не теряет открытые карточки | PR #56 |
+| Инвалидация RBAC-кеша | «pub/sub» через БД-эпоху MAX(UpdatedAt) + опрос 5 c (ADR-0009): сходимость реплик ≤5 c | PR #56 |
 
 ## План исправлений по ревью — статус
 
@@ -23,8 +25,26 @@
 | Критические | C1 AdminPanel не компилируется, CI не собирает admin/server; H1 SSRF-прокси | #52 | ✅ в main |
 | Follow-up A (безопасность) | H2 секрет `/internal`, H3 тенант/видимость запусков, H4 azp-allowlist, M8 capability-гварды, M9 прод-предупреждения | #53 | ✅ в main |
 | Follow-up B (производительность) | M1 try/catch вебхуков, M2 событийное ожидание (RunCompletionWaiter), M3 SQL-пагинация `/runs`, M4 кеш маршрутов, M5 TTL RBAC-кеша | #54 | ✅ в main |
-| **Follow-up C (доставка панели + стенд)** | C2 React-клиент панели; Keycloak в compose + realm-экспорт; ADR-0008; admin/README.md; отчёт этапа; CI admin/client; FormsSecret fail-fast; realm-роли пользователей в KeycloakAdminClient | #55 (этот) | ✅ |
-| Осталось (вне M7) | формы в БД (in-memory тикеты, M6); pub/sub-инвалидация кеша политик (M7+); независимый аудит (пункт 7 плана — отложен) | — | 📋 follow-up |
+| Follow-up C (доставка панели + стенд) | C2 React-клиент панели; Keycloak в compose + realm-экспорт; ADR-0008; admin/README.md; отчёт этапа; CI admin/client; FormsSecret fail-fast; realm-роли пользователей в KeycloakAdminClient | #55 | ✅ в main |
+| **Follow-up D (очередь «Осталось»)** | формы в БД (form_tickets, M6); pub/sub-инвалидация кеша политик через БД-эпоху (M7+) | **#56 (этот)** | ✅ |
+| Осталось (вне M7) | независимый аудит (пункт 7 плана — отложен) | — | 📋 follow-up |
+
+## Follow-up D — что в PR #56 (ADR-0009)
+
+1. **`form_tickets` + `DbFormTicketStore`** (M6, §4.16): 20-я таблица схемы (Token PK,
+   workflow/run/node/eventKey, FieldsJson/OptionsJson/DecisionsJson, quorum, Used,
+   ExpiresAt+индекс); single-use consume и quorum-накопление атомарны per-процесс;
+   зачистка истёкших — при выдаче; подпись не хранится — пересчитывается из
+   `FlowForge:FormsSecret` при чтении; легаси-БД без таблицы — in-memory
+   (StorageMode=fallback, виден в `/admin/settings` → `formsStorage`).
+2. **Pub/sub-инвалидация кеша политик** (M7+, §13): эпоха политик = MAX(UpdatedAt) по
+   role_access тенанта; `RoleAccessCacheInvalidator` (BackgroundService) опрашивает эпоху
+   (`Rbac:PolicyCachePollSeconds`, дефолт 5 c, 0 — выкл); сходимость реплик ≤5 c
+   (было ≤30 c по TTL); TTL 30 c остаётся страховкой. Эндпоинт `POST /approvals/{token}`
+   перечитывает тикет после голосования (DB-сторы возвращают снимки — иначе кворум
+   считался бы по устаревшему снимку).
+3. Отчёт follow-up — `followups-2026-12-28.md`; индекс ADR дополнен (ADR-0008 был пропущен
+   в индексе — добавлен вместе с ADR-0009).
 
 ## Follow-up C — что в PR #55
 
@@ -58,17 +78,21 @@
 - [x] ADR-0008 написан и соответствует коду; admin/README.md — запуск и конфигурация
 - [x] CI: admin/server собирается (джоба `dotnet`), admin/client — typecheck+тесты+сборка (джоба `admin-client`)
 - [x] FormsSecret: Production без секрета не стартует (fail-fast), dev-стенд без изменений
-- [ ] Формы/согласования persist в БД (in-memory — in-repo ограничение, follow-up M6)
-- [ ] Pub/sub-инвалидация кеша политик между репликами (TTL 30 c — принято в ADR-0008)
+- [x] Формы/согласования persist в БД: form_tickets + DbFormTicketStore (PR #56, ADR-0009) — рестарт Gateway не теряет открытые карточки; легаси-БД — in-memory fallback
+- [x] Pub/sub-инвалидация кеша политик между репликами: БД-эпоха MAX(UpdatedAt) + опрос 5 c (PR #56, ADR-0009); TTL 30 c — страховка
 
 ## Допущения и ограничения (зафиксировано)
 
 - **Realm-экспорт — dev-стенд**: секреты `dev-only`/`dev-admin-secret` не для прода;
   прод-конфиг Keycloak — в конфигурации поставки, вне репо (§13: секреты не в DSL/логах).
-- **Кеш политик TTL 30 c** (follow-up B/M5): при нескольких репликах Gateway расхождение
-  ≤30 с; pub/sub-инвалидация — M7+.
-- **In-memory тикеты форм** (M6): рестарт теряет открытые формы/согласования; тикеты
-  single-use с TTL 24 ч; persist — отдельный follow-up (таблица + миграция).
+- **Кеш политик**: pub/sub-инвалидация через БД-эпоху (follow-up D, ADR-0009: опрос 5 c,
+  дефолт) — сходимость реплик ≤5 c; TTL 30 c (follow-up B/M5) остаётся страховкой.
+  Полноценный брокер (LISTEN/NOTIFY, Redis) — альтернативы в ADR-0009.
+- **Тикеты форм** — persist в form_tickets (follow-up D, ADR-0009): рестарт Gateway
+  сохраняет открытые карточки; тикеты single-use с TTL 24 ч; подпись пересчитывается
+  из секрета при чтении; легаси-БД без таблицы — StorageMode=fallback (in-memory).
 - **`/runs` и чтения** — свой тенант + свои запуски (админ — весь тенант), «владельца»
   у сценария в модели нет — тенант-шеринг задокументирован в security-fixes (PR #53).
 - **Панель не пишет `role_access` напрямую** — только через Gateway (ADR-0008, инвариант).
+- **Миграционные SQL-скрипты для существующих прод-БД** (EnsureCreated новых таблиц не
+  добавляет) — очередь блока DB-15 (§4.14), задокументировано в followups-2026-12-28.md.
