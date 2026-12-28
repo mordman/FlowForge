@@ -1,7 +1,9 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
+using FlowForge.Persistence;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
 using Xunit;
 
 namespace FlowForge.Gateway.Tests;
@@ -10,6 +12,7 @@ namespace FlowForge.Gateway.Tests;
 /// M7 (§13): Keycloak-ready RBAC поверх /api/v1 — режим test (X-Test-User/X-Test-Roles):
 /// фильтр каталога по ролям, гварды сохранения/запуска сценария, админ-поверхность ролей,
 /// none-режим не меняет поведение M0–M6. Прод-путь Keycloak — ADR-0008 (deploy/keycloak).
+/// Follow-up D (M7+, ADR-0009): кросс-реплика инвалидация кеша политик через БД-эпоху.
 /// </summary>
 public sealed class RbacAdminTests
 {
@@ -60,7 +63,7 @@ public sealed class RbacAdminTests
         return id;
     }
 
-    // ── none: поведение M0–M6 не меняется ───────────────────────────────────
+    // ── none: поведение M0–M6 не меняется ───────────────────────────────────────
 
     [Fact]
     public async Task None_mode_keeps_public_surface_and_full_catalog()
@@ -88,7 +91,7 @@ public sealed class RbacAdminTests
         await SaveWorkflowOkAsync(client, "wf-none-anon");
     }
 
-    // ── test: каталог и права по ролям ─────────────────────────────────────
+    // ── test: каталог и права по ролям ────────────────────────────────────────────
 
     [Fact]
     public async Task Test_mode_anonymous_is_unauthorized_but_auth_endpoints_stay_public()
@@ -182,7 +185,7 @@ public sealed class RbacAdminTests
         Assert.Equal(HttpStatusCode.Forbidden, adminDenied.StatusCode);
     }
 
-    // ── test: админ управляет политиками ролей ─────────────────────────────
+    // ── test: админ управляет политиками ролей ─────────────────────────────────────
 
     [Fact]
     public async Task Test_mode_admin_manages_role_policies_end_to_end()
@@ -371,6 +374,46 @@ public sealed class RbacAdminTests
         Assert.Equal(HttpStatusCode.OK, (await admin.GetAsync("/api/v1/workflows/wf-export/export")).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await admin.PostAsJsonAsync("/api/v1/sync/export", new { })).StatusCode);
         Assert.Equal(HttpStatusCode.Created, (await admin.PostAsJsonAsync("/api/v1/projects", new { name = "p1" })).StatusCode);
+    }
+
+    // ── follow-up D (M7+, ADR-0009): pub/sub-инвалидация кеша политик через БД-эпоху ──
+
+    [Fact]
+    public async Task Policy_cache_invalidates_across_replicas_via_db_epoch()
+    {
+        // две реплики Gateway на одной БД: узел A пишет политику (админ-запрос) —
+        // узел B держит TTL-кеш и не видит запись, пока не сверит эпоху (MAX UpdatedAt)
+        var path = Path.Combine(Path.GetTempPath(), $"ff-rbac-epoch-{Guid.NewGuid():N}.db");
+        var options = new DbContextOptionsBuilder<FlowForgeDbContext>()
+            .UseSqlite($"Data Source={path}").Options;
+        try
+        {
+            using (var db = new FlowForgeDbContext(options))
+                db.Database.EnsureCreated();
+
+            var replicaA = new RoleAccessStore(options, "default");
+            var replicaB = new RoleAccessStore(options, "default");
+            _ = replicaA.List();   // оба узла кешируют сид (пустая role_access → seed-дефолты)
+            _ = replicaB.List();
+
+            // админ-запрос на узле A: политика записана, кеш A инвалимирован (Upsert)
+            replicaA.Upsert(new RoleAccessPolicy(
+                "auditor", "Аудитор", false, ["FS"], [], [],
+                CanEditWorkflows: false, CanRunWorkflows: false,
+                CanManageCredentials: false, CanManageRoles: false), "test");
+
+            // узел B ещё держит TTL-кеш (30 c) — запись не видна
+            Assert.DoesNotContain(replicaB.List(), p => p.Role == "auditor");
+
+            // pub/sub через БД-эпоху: MAX(UpdatedAt) изменился → кеш B сброшен
+            Assert.True(await replicaB.SyncIfChangedAsync());
+            Assert.Contains(replicaB.List(), p => p.Role == "auditor");   // кеш перегружен из БД
+            Assert.False(await replicaB.SyncIfChangedAsync());            // без изменений — не сбрасывает
+        }
+        finally
+        {
+            File.Delete(path);
+        }
     }
 }
 
