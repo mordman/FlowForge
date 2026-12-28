@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using FlowForge.Storage;
@@ -7,21 +8,69 @@ using FlowForge.Expressions;
 using FlowForge.Gateway;
 using FlowForge.GraphEngine;
 using FlowForge.Persistence;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Scalar.AspNetCore;
 
 // FlowForge.Gateway — co-host M1 (§8): REST /api/v1 (§14) + SignalR /hubs/runs + Scheduler TIM-01.
 // YARP-выделение границы — M2; контракты остаются хостинг-независимыми.
+// M7 (§13, ADR-0008): Keycloak-аутентификация + RBAC-доступы к блокам по ролям.
 
 var builder = WebApplication.CreateBuilder(args);
 var config = builder.Configuration;
+
+// M7 (§13): режим аутентификации — none (по умолчанию, dev: поверхность открыта, как в M0–M6) |
+// keycloak (JWT Bearer против realm Keycloak) | test (X-Test-User/X-Test-Roles — только CI, TestAuth.cs)
+var authMode = config["Authentication:Mode"] ?? "none";
 
 builder.Services.AddHealthChecks();
 builder.Services.AddFlowForgeTelemetry();   // §11 M5.2a: OTel трейсы/метрики (OTLP по env)
 builder.Services.AddSignalR();
 builder.Services.AddOpenApi();   // §18-10: OpenAPI-документ /openapi/v1.json
-builder.Services.AddCors(o => o.AddDefaultPolicy(p => p.AllowAnyHeader().AllowAnyMethod().AllowAnyOrigin()));
+
+// M7: CORS — по умолчанию как в M0–M6 (dev: любые источники); Cors:AllowedOrigins (CSV) — прод-ограничение
+var corsOrigins = config["Cors:AllowedOrigins"];
+builder.Services.AddCors(o => o.AddDefaultPolicy(p =>
+{
+    if (string.IsNullOrWhiteSpace(corsOrigins))
+        p.AllowAnyHeader().AllowAnyMethod().AllowAnyOrigin();
+    else
+        p.WithOrigins([.. corsOrigins.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)])
+            .AllowAnyHeader().AllowAnyMethod();
+}));
+
+if (authMode == "keycloak")
+{
+    // M7: Keycloak realm → JWT Bearer (OIDC discovery по Authority);
+    // роли из realm_access/resource_access разворачиваются в ClaimTypes.Role (KeycloakClaims).
+    builder.Services
+        .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+        .AddJwtBearer(o =>
+        {
+            o.Authority = config["Authentication:Keycloak:Authority"];
+            o.RequireHttpsMetadata = config["Authentication:Keycloak:RequireHttpsMetadata"] != "false";
+            o.MapInboundClaims = false;
+            o.TokenValidationParameters.RoleClaimType = ClaimTypes.Role;
+            o.TokenValidationParameters.NameClaimType = "preferred_username";
+            if (config["Authentication:Keycloak:Audience"] is { Length: > 0 } audience)
+                o.TokenValidationParameters.ValidAudiences = [audience];
+            else
+                o.TokenValidationParameters.ValidateAudience = false;   // public-клиенты Keycloak часто без aud
+            o.Events = new JwtBearerEvents
+            {
+                OnTokenValidated = ctx => { KeycloakClaims.AddRoleClaims(ctx); return Task.CompletedTask; },
+            };
+        });
+    builder.Services.AddAuthorization(o => o.AddPolicy("AdminOnly", p => p.RequireRole("admin")));
+}
+else if (authMode == "test")
+{
+    builder.Services
+        .AddAuthentication(TestAuthHandler.Scheme)
+        .AddScheme<TestAuthOptions, TestAuthHandler>(TestAuthHandler.Scheme, _ => { });
+    builder.Services.AddAuthorization(o => o.AddPolicy("AdminOnly", p => p.RequireRole("admin")));
+}
 
 // persister первым: TryAdd сохраняет Db-реализации, InMemory-заглушки движка не overrides
 builder.Services.AddFlowForgePersistence(o =>
@@ -52,6 +101,12 @@ builder.Services.AddSingleton(sp => new DbCredentialHub(
     }));
 builder.Services.AddSingleton<FlowForge.Blocks.ICredentialResolver>(sp => sp.GetRequiredService<DbCredentialHub>());
 builder.Services.TryAddSingleton<FlowForge.Blocks.IPermissionEvaluator, AllowAllPermissionEvaluator>();  // dev-fallback §13; prod-политики — M2+
+
+// M7 (§13): политики ролей (role_access) — гварды API + админ-эндпоинты (RbacAdmin.cs)
+builder.Services.AddSingleton(sp => new RoleAccessStore(
+    sp.GetRequiredService<DbContextOptions<FlowForgeDbContext>>(),
+    config["FlowForge:TenantId"] ?? "default"));
+
 builder.Services.AddSingleton<FlowForge.Blocks.IDbProviderFactory, ThrowingDbFactory>();
 builder.Services.AddSingleton(new InMemoryFormTicketStore(   // формы/согласования §4.16 (M2.4)
     config["FlowForge:FormsSecret"] ?? "flowforge-forms-dev"));
@@ -83,9 +138,15 @@ using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<FlowForgeDbContext>();
     db.Database.EnsureCreated();
+    RoleAccessStore.SeedDefaults(db);   // M7 (§13): сид политик ролей при пустой role_access
 }
 
 app.UseCors();
+if (authMode != "none")
+{
+    app.UseAuthentication();   // M7: keycloak | test
+    app.UseAuthorization();
+}
 app.UseStaticFiles();   // /editor/index.html — канвас MVP (ADR-0005)
 
 // M6.1 (§6): DevExtreme SPA-клиент /app — собранный client/dist (ADR-0007);
@@ -102,13 +163,65 @@ if (Directory.Exists(clientDist))
        .ExcludeFromDescription();
 }
 
-// ── /api/v1 (§14): 14 эндпоинтов M1 ─────────────────────────────────────
+// ── /api/v1 (§14): 14 эндпоинтов M1 + M6.0 + M7 (§13: гварды ролей) ─────
 
 var api = app.MapGroup("/api/v1").WithTags("FlowForge v1");
+if (authMode != "none")
+    api.RequireAuthorization();   // M7: приватная поверхность; публичные — .AllowAnonymous() ниже
 
 // 1-2. Каталог блоков и справочник сервисов
-api.MapGet("/blocks", (BlockRegistry registry) => Results.Ok(registry.List()));
-api.MapGet("/health", () => Results.Ok(new { status = "ok", stage = "M5" }));
+// M7 (§13): каталог фильтруется политикой ролей пользователя (палитра редактора = доступные блоки);
+// mode=none/аноним — полный каталог, как в M0–M6.
+api.MapGet("/blocks", (HttpContext http, BlockRegistry registry, RoleAccessStore roleAccess) =>
+{
+    var blocks = registry.List();
+    if (RbacUser.From(http) is not { } user)
+        return Results.Ok(blocks);
+    var visible = [.. blocks.Where(b => roleAccess.IsBlockAllowed(b.TypeId, user.Roles))];
+    return Results.Ok(visible);
+});
+api.MapGet("/health", () => Results.Ok(new { status = "ok", stage = "M5" })).AllowAnonymous();
+
+// M7 (§13): аутентификация — конфиг для клиентов (режим/issuer Keycloak) и текущий пользователь
+api.MapGet("/auth/config", () => Results.Ok(new
+{
+    mode = authMode,
+    keycloak = authMode == "keycloak"
+        ? new
+        {
+            issuer = config["Authentication:Keycloak:Authority"],
+            clientId = config["Authentication:Keycloak:SpaClientId"],
+        }
+        : null,
+})).AllowAnonymous();
+
+api.MapGet("/auth/whoami", (HttpContext http, RoleAccessStore roleAccess) =>
+{
+    if (RbacUser.From(http) is not { } user)
+        return Results.Ok(new { authenticated = false, mode = authMode });
+    var cap = roleAccess.Capabilities(user.Roles);
+    return Results.Ok(new
+    {
+        authenticated = true,
+        mode = authMode,
+        userId = user.Id,
+        login = user.Login,
+        roles = user.Roles,
+        permissions = new
+        {
+            canEditWorkflows = cap.CanEditWorkflows,
+            canRunWorkflows = cap.CanRunWorkflows,
+            canManageCredentials = cap.CanManageCredentials,
+            canManageRoles = cap.CanManageRoles,
+        },
+        blockAccess = new
+        {
+            allowAllBlocks = roleAccess.AllowAllBlocks(user.Roles),
+            allowedGroups = roleAccess.AllowedGroups(user.Roles),
+            deniedBlocks = roleAccess.DeniedBlocks(user.Roles),
+        },
+    });
+}).AllowAnonymous();
 
 // 3-4. Проекты
 api.MapGet("/projects", async (FlowForgeDbContext db) =>
@@ -128,11 +241,14 @@ api.MapPost("/projects", async (ProjectDto dto, FlowForgeDbContext db) =>
 api.MapGet("/workflows", async (IWorkflowRepository repo) =>
     Results.Ok((await repo.ListAsync()).Select(w => new { w.Id, w.Version, name = w.Metadata.Name })));
 
-api.MapPost("/workflows", async (JsonObject body, IWorkflowRepository repo, BlockRegistry registry) =>
+// M7 (§13): сохранение сценария — право роли + все блоки определения в её доступе (RBACEditGuard)
+api.MapPost("/workflows", async (HttpContext http, JsonObject body, IWorkflowRepository repo, BlockRegistry registry, RoleAccessStore roleAccess) =>
 {
     var (definition, error) = ParseWorkflow(body, registry);
     if (definition is null)
         return Results.BadRequest(new { error });
+    if (RbacEditGuard(http, roleAccess, definition) is { } denial)
+        return denial;
     await repo.SaveAsync(definition);
     return Results.Created($"/api/v1/workflows/{definition.Id}", new { definition.Id, definition.Version });
 });
@@ -158,11 +274,13 @@ api.MapGet("/workflows/{id}/export", async (string id, IWorkflowRepository repo)
 });
 
 api.MapPost("/workflows/import", async (
-    JsonObject body, IWorkflowRepository repo, BlockRegistry registry) =>
+    HttpContext http, JsonObject body, IWorkflowRepository repo, BlockRegistry registry, RoleAccessStore roleAccess) =>
 {
     var (definition, error) = ParseWorkflow(body, registry);
     if (definition is null)
         return Results.BadRequest(new { error });
+    if (RbacEditGuard(http, roleAccess, definition) is { } denial)
+        return denial;
     await repo.SaveAsync(definition);
     return Results.Created($"/api/v1/workflows/{definition.Id}",
         new { definition.Id, definition.Version, environments = definition.Environments?.Count ?? 0 });
@@ -185,7 +303,7 @@ api.MapPost("/sync/export", async (IWorkflowRepository repo) =>
     return Results.Ok(new { directory = syncDirectory, exported });
 });
 
-api.MapPost("/sync/import", async (IWorkflowRepository repo, BlockRegistry registry) =>
+api.MapPost("/sync/import", async (HttpContext http, IWorkflowRepository repo, BlockRegistry registry, RoleAccessStore roleAccess) =>
 {
     if (!Directory.Exists(syncDirectory))
         return Results.NotFound(new { error = $"синк-каталог {syncDirectory} не существует" });
@@ -200,6 +318,11 @@ api.MapPost("/sync/import", async (IWorkflowRepository repo, BlockRegistry regis
             if (definition is null)
             {
                 failed.Add($"{Path.GetFileName(file)}: {error}");
+                continue;
+            }
+            if (RbacEditGuard(http, roleAccess, definition) is { } denial)
+            {
+                failed.Add($"{Path.GetFileName(file)}: RBAC_BLOCK_DENIED");
                 continue;
             }
             await repo.SaveAsync(definition);
@@ -220,7 +343,7 @@ api.MapGet("/templates", () => Results.Ok(LoadTemplates().Select(t => new
 })));
 
 api.MapPost("/templates/{id}/instantiate", async (
-    string id, JsonObject body, IWorkflowRepository repo, BlockRegistry registry) =>
+    HttpContext http, string id, JsonObject body, IWorkflowRepository repo, BlockRegistry registry, RoleAccessStore roleAccess) =>
 {
     var template = LoadTemplates().FirstOrDefault(t => t.Id == id);
     if (template.Id is null)
@@ -237,6 +360,8 @@ api.MapPost("/templates/{id}/instantiate", async (
     var (definition, error) = ParseWorkflow(dsl, registry);
     if (definition is null)
         return Results.BadRequest(new { error });
+    if (RbacEditGuard(http, roleAccess, definition) is { } denial)
+        return denial;
     await repo.SaveAsync(definition);
     return Results.Created($"/api/v1/workflows/{definition.Id}",
         new { definition.Id, definition.Version, template = id });
@@ -247,34 +372,50 @@ api.MapGet("/workflows/{id}", async (string id, IWorkflowRepository repo) =>
         ? Results.Ok(definition.ToJson())
         : Results.NotFound(new { error = $"сценарий {id} не найден" }));
 
-api.MapPut("/workflows/{id}", async (string id, JsonObject body, IWorkflowRepository repo, BlockRegistry registry) =>
+api.MapPut("/workflows/{id}", async (HttpContext http, string id, JsonObject body, IWorkflowRepository repo, BlockRegistry registry, RoleAccessStore roleAccess) =>
 {
     var (definition, error) = ParseWorkflow(body, registry);
     if (definition is null)
         return Results.BadRequest(new { error });
     if (definition.Id != id)
         return Results.BadRequest(new { error = "metadata.id не совпадает с путём" });
+    if (RbacEditGuard(http, roleAccess, definition) is { } denial)
+        return denial;
     await repo.SaveAsync(definition);
     return Results.Ok(new { id, definition.Version });
 });
 
-api.MapPost("/workflows/{id}/activate", async (string id, ActivateDto dto, IWorkflowRepository repo) =>
+api.MapPost("/workflows/{id}/activate", async (HttpContext http, string id, ActivateDto dto, IWorkflowRepository repo, RoleAccessStore roleAccess) =>
 {
     var definition = await repo.GetAsync(id, dto.Version);
     if (definition is null)
         return Results.NotFound(new { error = "версия сценария не найдена" });
+    if (RbacEditGuard(http, roleAccess, definition) is { } denial)
+        return denial;
     await repo.SaveAsync(definition);   // CurrentVersion = эта версия
     return Results.Ok(new { id, active = definition.Version });
 });
 
 // 10-14. Запуски: старт (202 + runId, исполнение в фоне), статус, cancel, resume, креды
-api.MapPost("/runs", async (RunRequestDto dto, RunExecutor executor, IWorkflowRepository repo) =>
+// M7 (§13): запуск — право роли (canRunWorkflows) + блоки сценария в её доступе; UserId — из claims
+api.MapPost("/runs", async (HttpContext http, RunRequestDto dto, RunExecutor executor, IWorkflowRepository repo, RoleAccessStore roleAccess) =>
 {
     var definition = await repo.GetAsync(dto.WorkflowId);
     if (definition is null)
         return Results.NotFound(new { error = $"сценарий {dto.WorkflowId} не найден" });
 
+    var user = RbacUser.From(http);
+    if (user is not null)
+    {
+        if (!roleAccess.Capabilities(user.Roles).CanRunWorkflows)
+            return Results.Json(new { error = "RBAC_RUN_DENIED", message = "роль без права запуска сценариев" }, statusCode: 403);
+        var deniedBlocks = roleAccess.DeniedBlockTypes(definition.Nodes.Select(n => n.Type), user.Roles);
+        if (deniedBlocks.Count > 0)
+            return Results.Json(new { error = "RBAC_BLOCK_DENIED", deniedBlocks = deniedBlocks }, statusCode: 403);
+    }
+
     var runId = $"run-{Guid.NewGuid():N}"[..16];
+    var userId = user?.Id ?? dto.UserId ?? "";   // M7: claims приоритетнее body (не подделать)
     _ = Task.Run(async () =>
     {
         try
@@ -282,7 +423,7 @@ api.MapPost("/runs", async (RunRequestDto dto, RunExecutor executor, IWorkflowRe
             await executor.ExecuteAsync(definition, new RunOptions(
                 RunId: runId,
                 TenantId: dto.TenantId ?? "default",
-                UserId: dto.UserId ?? "",
+                UserId: userId,
                 Params: dto.Params,
                 Environment: dto.Environment ?? activeEnvironment));
         }
@@ -379,22 +520,24 @@ api.MapPost("/expressions/evaluate", (
 
 // M6.0 (§18-27): публичные вебхук-маршруты test/prod. Список маршрутов — из DSL-узлов
 // RCV.HttpWebhook (config.path); таблица webhook_routes — PG-схема (M1.3b).
+// M7: вебхуки остаются публичными (внешние триггеры) — auth-режим их не закрывает.
 api.MapGet("/webhooks", async (IWorkflowRepository repo) =>
 {
     var routes = await ListWebhookRoutesAsync(repo);
     return Results.Ok(routes);
-});
+}).AllowAnonymous();
 
 api.MapMethods("/webhooks/{route}", [HttpMethods.Get, HttpMethods.Post, HttpMethods.Put, HttpMethods.Patch, HttpMethods.Delete],
     async (string route, HttpContext http, IWorkflowRepository repo, RunExecutor executor, IRunStore store) =>
-    await ReceiveWebhookAsync(route, http, repo, executor, store, test: false));
+    await ReceiveWebhookAsync(route, http, repo, executor, store, test: false)).AllowAnonymous();
 
 api.MapMethods("/webhooks/test/{route}", [HttpMethods.Get, HttpMethods.Post, HttpMethods.Put, HttpMethods.Patch, HttpMethods.Delete],
     async (string route, HttpContext http, IWorkflowRepository repo, RunExecutor executor, IRunStore store) =>
-    await ReceiveWebhookAsync(route, http, repo, executor, store, test: true));
+    await ReceiveWebhookAsync(route, http, repo, executor, store, test: true)).AllowAnonymous();
 
 // 15-17. Формы и согласования (§4.16, M2.4): динамические формы (single-use подписанные
-// токены) + карточки согласований (quorum) + внешние события WaitEvent
+// токены) + карточки согласований (quorum) + внешние события WaitEvent.
+// M7: публичные (владелец подписанного токена), auth-режим не закрывает.
 api.MapGet("/forms/{workflowId}/{nodeId}", async (
     string workflowId, string nodeId, IWorkflowRepository repo, InMemoryFormTicketStore forms) =>
 {
@@ -427,7 +570,7 @@ api.MapGet("/forms/{workflowId}/{nodeId}", async (
         signature = ticket.Signature,
         submitUrl = $"/api/v1/forms/{workflowId}/{nodeId}",
     });
-});
+}).AllowAnonymous();
 
 api.MapPost("/forms/{workflowId}/{nodeId}", async (
     string workflowId, string nodeId, JsonObject body,
@@ -468,7 +611,7 @@ api.MapPost("/forms/{workflowId}/{nodeId}", async (
         }
     });
     return Results.Accepted($"/api/v1/runs/{runId}", new { runId, workflowId });
-});
+}).AllowAnonymous();
 
 api.MapGet("/approvals/{token}", async (string token, InMemoryFormTicketStore forms) =>
 {
@@ -489,7 +632,7 @@ api.MapGet("/approvals/{token}", async (string token, InMemoryFormTicketStore fo
         ticket.ExpiresAt,
         used = ticket.Used,
     });
-});
+}).AllowAnonymous();
 
 api.MapPost("/approvals/{token}", async (
     string token, JsonObject body, RunExecutor executor, InMemoryFormTicketStore forms) =>
@@ -535,7 +678,7 @@ api.MapPost("/approvals/{token}", async (
     var state = await executor.ResumeAsync(ticket.RunId!, record);   // движок читает тикет
     await forms.ConsumeAsync(token);   // single-use: гасим после возобновления
     return Results.Ok(RunResponse.From(state));
-});
+}).AllowAnonymous();
 
 api.MapPost("/runs/{id}/events", async (
     string id, JsonObject body, RunExecutor executor, IRunStore store) =>
@@ -556,14 +699,21 @@ api.MapPost("/runs/{id}/events", async (
 });
 
 
-// 13-14. Креды: write-only (§7)
-api.MapPut("/credentials/{id}", async (string id, CredentialDto dto, DbCredentialHub hub) =>
+// 13-14. Креды: write-only (§7); M7 (§13): запись — по праву canManageCredentials
+api.MapPut("/credentials/{id}", async (HttpContext http, string id, CredentialDto dto, DbCredentialHub hub, RoleAccessStore roleAccess) =>
 {
+    if (RbacUser.From(http) is { } user && !roleAccess.Capabilities(user.Roles).CanManageCredentials)
+        return Results.Json(new { error = "RBAC_CREDENTIALS_DENIED", message = "роль без права управления кредами" }, statusCode: 403);
     var descriptor = await hub.UpsertAsync(id, dto.Kind, dto.Fields);
     return Results.Ok(new { descriptor.Id, descriptor.Kind, descriptor.UpdatedAt });
 });
 api.MapGet("/credentials", async (DbCredentialHub hub) =>
     Results.Ok(await hub.ListAsync()));
+
+// M7 (§13, ADR-0008): админ-поверхность — роли/доступы к блокам, каталог групп, настройки.
+// Потребляется Admin Panel (admin/) и /auth/whoami. Прод: политика AdminOnly (роль admin);
+// dev (mode=none) — открыто, как остальная поверхность M0–M6.
+RbacAdminEndpoints.Map(api, app.Services.GetRequiredService<RoleAccessStore>(), authMode, config);
 
 app.MapHub<RunsHub>(RunsHub.Route);   // чаты: /hubs/chat — в FlowForge.ChatGateway
 app.MapHub<AgentHub>(AgentHub.Route);   // DeviceAgent reverse-tunnel (§8, M4.2)
@@ -623,7 +773,7 @@ app.MapPost("/internal/chat-runs", async (
     return Results.Accepted($"/api/v1/runs/{runId}", new { runId, sessionId });
 }).AllowAnonymous();
 
-app.MapGet("/healthz", () => Results.Ok(new { service = "FlowForge.Gateway", stage = "M5" }));
+app.MapGet("/healthz", () => Results.Ok(new { service = "FlowForge.Gateway", stage = "M5", auth = authMode }));
 
 await app.RunAsync();
 
@@ -639,6 +789,21 @@ static (WorkflowDefinition? Definition, string? Error) ParseWorkflow(JsonObject 
     {
         return (null, ex.Message);
     }
+}
+
+// M7 (§13): гвард сохранения сценария — право роли (canEditWorkflows) + блоки определения
+// в доступе роли. null = пропустить (dev/аноним); 403 RBAC_* — отказ с перечнем блоков.
+static IResult? RbacEditGuard(HttpContext http, RoleAccessStore roleAccess, WorkflowDefinition definition)
+{
+    var user = RbacUser.From(http);
+    if (user is null)
+        return null;   // mode=none: поведение M0–M6 не меняется
+    if (!roleAccess.Capabilities(user.Roles).CanEditWorkflows)
+        return Results.Json(new { error = "RBAC_EDIT_DENIED", message = "роль без права редактирования сценариев" }, statusCode: 403);
+    var denied = roleAccess.DeniedBlockTypes(definition.Nodes.Select(n => n.Type), user.Roles);
+    return denied.Count == 0
+        ? null
+        : Results.Json(new { error = "RBAC_BLOCK_DENIED", deniedBlocks = denied }, statusCode: 403);
 }
 
 // M6.0 (§18-27): маршруты вебхуков из DSL (RCV.HttpWebhook.config.path) — без отдельной таблицы.
