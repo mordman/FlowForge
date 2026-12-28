@@ -13,7 +13,7 @@ using Xunit.Sdk;
 namespace FlowForge.Persistence.Tests;
 
 /// <summary>
-/// M1.3b (§9, §14): 18 таблиц, durable Run через границы экземпляров движка,
+/// M1.3b (§9, §14): 19 таблиц (M7 §13: +role_access), durable Run через границы экземпляров движка,
 /// идемпотентность/эффекты/чекпойнты/креды/binary per-tenant, drift-guard PG-схемы.
 /// </summary>
 public sealed class PersistenceTests : IAsyncDisposable
@@ -46,7 +46,7 @@ public sealed class PersistenceTests : IAsyncDisposable
     // ── схема ──────────────────────────────────────────────────────────────
 
     [Fact]
-    public void Schema_has_18_tables_for_both_providers()
+    public void Schema_has_19_tables_for_both_providers()
     {
         foreach (var provider in new[] { "postgres", "sqlite" })
         {
@@ -56,6 +56,7 @@ public sealed class PersistenceTests : IAsyncDisposable
             Assert.Matches(@"CREATE TABLE\s+""?tenants""?\s*\(", script);
             Assert.Matches(@"CREATE TABLE\s+""?effect_journal""?\s*\(", script);
             Assert.Matches(@"CREATE TABLE\s+""?audit_log""?\s*\(", script);
+            Assert.Matches(@"CREATE TABLE\s+""?role_access""?\s*\(", script);
         }
     }
 
@@ -364,12 +365,21 @@ public sealed class PersistenceTests : IAsyncDisposable
         db.Variables.Add(new VariableEntity { Id = "v1", TenantId = "t1", Scope = "project", Name = "region", Value = "ru", UpdatedAt = DateTime.UtcNow });
         db.Schedules.Add(new ScheduleEntity { Id = "s1", TenantId = "t1", WorkflowId = "wf-a", Cron = "0 6 * * *" });
         db.WebhookRoutes.Add(new WebhookRouteEntity { Id = "w1", TenantId = "t1", WorkflowId = "wf-a", Path = "/hooks/in", Method = "POST" });
+        // M7 (§13): политика доступа роли к блокам
+        db.RoleAccess.Add(new RoleAccessEntity
+        {
+            TenantId = "t1", Role = "editor", PolicyJson = """{"allowAllBlocks":true}""",
+            UpdatedBy = "admin", UpdatedAt = DateTime.UtcNow,
+        });
         db.SaveChanges();
 
         Assert.Equal(FlowForgeDbContext.TableCount, db.Model.GetEntityTypes().Count());
         Assert.Single(db.Tenants.AsNoTracking().ToList());
         Assert.Single(db.Schedules.AsNoTracking().ToList());
         Assert.Single(db.WebhookRoutes.AsNoTracking().ToList());
+        var policy = Assert.Single(db.RoleAccess.AsNoTracking().ToList());
+        Assert.Equal("editor", policy.Role);
+        Assert.Contains("allowAllBlocks", policy.PolicyJson);
     }
 
     // ── флагман: durable resume через границы экземпляров движка ───────────
