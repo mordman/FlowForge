@@ -9,7 +9,7 @@
 
 | # | Находка | Где |
 |---|---|---|
-| C1 | **admin/server не компилируется**: `Program.cs` использует `KeycloakAdminClient`, `KeycloakNotConfiguredException` и DI-инъекцию `KeycloakAdminClient kc` — типы не существуют в репо (0 совпадений по контент-поиску), DI-регистрации нет. AdminPanel **вне `src/FlowForge.sln`** (40 проектов, AdminPanel отсутствует) и CI собирает только sln → битый код слился незамеченным (PR #50/#51) | `admin/server/Program.cs:137–170` |
+| C1 | **admin/server не компилируется**: `Program.cs` использует `KeycloakAdminClient`, `KeycloakNotConfiguredException` и DI-инъекцию `KeycloakAdminClient kc` — типы не существуют в репо (0 совпадений по контент-поиску), DI-регистрации нет. AdminPanel **вне `src/FlowForge.sln`** (37 проектов + 3 solution-папки; AdminPanel и Maui отсутствуют — Maui собирается отдельным CI-шагом, AdminPanel не собирался вовсе) и CI собирает только sln → битый код слился незамеченным (PR #50/#51) | `admin/server/Program.cs:137–170` |
 | C2 | **UI админ-панели отсутствует**: `admin/` содержит только `server/` — нет `admin/client` (React), нет `admin/README.md`, на который ссылается собственное сообщение об ошибке 501; `Path.Combine(..., "..", "client", "dist")` указывает на несуществующий каталог → панель не отдаёт интерфейс | `admin/` |
 
 ## Высокие (безопасность)
@@ -38,7 +38,7 @@
 ## Низкие (гигиена)
 
 - ADR-0008 упоминается в 5+ файлах кода и тестах, но файла `docs/adr/ADR-0008-*.md` нет (в `docs/adr/` только 0001–0007) — нарушено жёсткое правило AGENTS.md «новое нетривиальное решение = новый ADR». Нет `docs/m7/` (отчёт этапа), `admin/README.md`, `deploy/keycloak` (на него ссылается `RbacAdminTests.cs:12`), сервиса Keycloak в `deploy/docker-compose.yml` — M7-режимы не воспроизводятся на dev-стенде.
-- AGENTS.md устарел: «35 проектов в sln» (факт — 37), «12 тест-проектов» (факт — 0).
+- AGENTS.md устарел: «35 проектов в sln» (факт — 37), «12 тест-проектов» (факт — 13: M6/M7 добавили ClientCore.Tests); MAUI и AdminPanel — вне sln (собираются отдельными CI-шагами).
 - `/templates` GET: цепочки null-forgiving `!` → NRE/500 на битом шаблоне.
 - `/runs/{id}/resume`: бессмысленный `Task.Run` поверх уже асинхронного `ResumeAsync`.
 - `ParseWorkflow` отдаёт наружу сырой `ex.Message` (утечка внутренних деталей).
