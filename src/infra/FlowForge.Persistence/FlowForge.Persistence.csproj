@@ -6,7 +6,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>FlowForge.Persistence</RootNamespace>
-    <Description>FlowForge.Persistence (§9, §14): EF Core 10 — 18 таблиц (PG/SQLite), durable Run, идемпотентность, эффекты, креды (AES-GCM), binary-рефы, аудит; per-tenant изоляция на уровне запросов.</Description>
+    <Description>FlowForge.Persistence (§9, §14): EF Core 10 — 20 таблиц (PG/SQLite; M6 §4.16: +form_tickets, ADR-0009), durable Run, идемпотентность, эффекты, креды (AES-GCM), binary-рефы, аудит, тикеты форм/согласований; per-tenant изоляция на уровне запросов.</Description>
   </PropertyGroup>
 
   <ItemGroup>

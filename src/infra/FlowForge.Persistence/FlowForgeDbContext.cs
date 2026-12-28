@@ -5,10 +5,11 @@ using Microsoft.EntityFrameworkCore;
 namespace FlowForge.Persistence;
 
 /// <summary>
-/// EF-модель FlowForge — 19 таблиц (§9 durable/§14 API): тенанты, пользователи, проекты,
+/// EF-модель FlowForge — 20 таблиц (§9 durable/§14 API): тенанты, пользователи, проекты,
 /// сценарии и версии, запуски + события + результаты блоков + буферы, чекпойнты, идемпотентность,
 /// журнал эффектов, креды (AES-GCM), binary-рефы, маршруты вебхуков, расписания, переменные,
-/// теги, аудит-лог, политики RBAC (M7 §13: роль → доступы к блокам).
+/// теги, аудит-лог, политики RBAC (M7 §13: роль → доступы к блокам), тикеты форм/согласований
+/// (M6 §4.16, ADR-0009: single-use карточки переживают рестарт Gateway).
 /// JSON — в TEXT-колонках; байты в БД не хранятся (§1.3 — только ссылки).
 /// Имена таблиц snake_case; изоляция тенантов — TenantId в каждой строке + индексы.
 /// </summary>
@@ -34,9 +35,10 @@ public sealed class FlowForgeDbContext(DbContextOptions<FlowForgeDbContext> opti
     public DbSet<TagEntity> Tags => Set<TagEntity>();
     public DbSet<AuditLogEntity> AuditLog => Set<AuditLogEntity>();
     public DbSet<RoleAccessEntity> RoleAccess => Set<RoleAccessEntity>();
+    public DbSet<FormTicketEntity> FormTickets => Set<FormTicketEntity>();
 
     /// <summary>Число таблиц схемы — инвариант drift-guard.</summary>
-    public const int TableCount = 19;
+    public const int TableCount = 20;
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -155,6 +157,16 @@ public sealed class FlowForgeDbContext(DbContextOptions<FlowForgeDbContext> opti
             e.HasKey(x => new { x.TenantId, x.Role });
             e.Property(x => x.Role).HasMaxLength(64);
             e.Property(x => x.PolicyJson).HasMaxLength(65536);
+        });
+        b.Entity<FormTicketEntity>(e =>
+        {
+            // M6 (§4.16, ADR-0009): тикеты форм/согласований — persist (single-use,
+            // quorum-решения в строке); зачистка истёкших — по индексу ExpiresAt
+            e.ToTable("form_tickets");
+            e.HasKey(x => x.Token);
+            e.Property(x => x.Token).HasMaxLength(64);
+            e.HasIndex(x => x.RunId);
+            e.HasIndex(x => x.ExpiresAt);
         });
     }
 }
@@ -375,4 +387,29 @@ public sealed class RoleAccessEntity
     public string PolicyJson { get; set; } = "{}";
     public string UpdatedBy { get; set; } = "";
     public DateTime UpdatedAt { get; set; }
+}
+
+/// <summary>
+/// M6 (§4.16, ADR-0009): тикет формы/согласования — single-use подписанный токен (persist:
+/// рестарт Gateway не теряет открытые карточки). Подпись не хранится (пересчитывается из
+/// секрета при чтении); FieldsJson/OptionsJson/DecisionsJson — JSON в TEXT; Used — consume;
+/// ExpiresAt — TTL 24 ч (зачистка по индексу), RunId — поиск карточки движком (FindAsync).
+/// </summary>
+public sealed class FormTicketEntity
+{
+    public string Token { get; set; } = "";
+    public string TenantId { get; set; } = "";
+    public string WorkflowId { get; set; } = "";
+    public string? RunId { get; set; }
+    public string NodeId { get; set; } = "";
+    public string EventKey { get; set; } = "";
+    public string Kind { get; set; } = "";
+    public string Title { get; set; } = "";
+    public string FieldsJson { get; set; } = "[]";
+    public string OptionsJson { get; set; } = "[]";
+    public int Quorum { get; set; }
+    public string DecisionsJson { get; set; } = "[]";
+    public bool Used { get; set; }
+    public DateTime ExpiresAt { get; set; }
+    public DateTime IssuedAt { get; set; }
 }
