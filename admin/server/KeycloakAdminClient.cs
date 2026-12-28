@@ -9,6 +9,7 @@ namespace FlowForge.AdminPanel;
 // эндпоинты панели возвращают 501 KEYCLOAK_NOT_CONFIGURED. Сервисный токен (client_credentials)
 // кешируется до истечения срока. Файл чинит компиляцию admin/server: Program.cs инъекцирует
 // KeycloakAdminClient, тип которого ранее отсутствовал в репозитории (PR #50/#51, вне sln/CI).
+// Follow-up C: список пользователей дополнен realm-ролями (role-mappings) — матрица ролей в UI.
 
 /// <summary>Сервисная учётка Keycloak не настроена (AdminPanel:Keycloak:AdminClientId/Secret).</summary>
 public sealed class KeycloakNotConfiguredException : Exception
@@ -19,8 +20,9 @@ public sealed class KeycloakNotConfiguredException : Exception
     }
 }
 
-/// <summary>Пользователь realm для матрицы ролей панели.</summary>
-public sealed record KeycloakUser(string Id, string Username, string? Email, bool Enabled);
+/// <summary>Пользователь realm с realm-ролями — для матрицы ролей панели.</summary>
+public sealed record KeycloakUser(
+    string Id, string Username, string? Email, bool Enabled, IReadOnlyList<string> Roles);
 
 /// <summary>Клиент Keycloak Admin REST (typed client: AddHttpClient&lt;KeycloakAdminClient&gt;()).</summary>
 public sealed class KeycloakAdminClient
@@ -99,18 +101,45 @@ public sealed class KeycloakAdminClient
 
     // ── панель: пользователи realm и роли ────────────────────────────────────
 
-    /// <summary>Список пользователей realm (max=100): id/username/email/enabled.</summary>
+    /// <summary>
+    /// Список пользователей realm (max=100) с их realm-ролями (role-mappings):
+    /// id/username/email/enabled/roles. Роли читаются отдельным запросом на пользователя —
+    /// панель внутренняя, пользователей в realm немного; при сбое role-mappings
+    /// пользователь не теряется (роли — пустые).
+    /// </summary>
     public async Task<IReadOnlyList<KeycloakUser>> ListUsersAsync()
     {
         using var request = await RequestAsync(HttpMethod.Get, "users?max=100");
         using var response = await _http.SendAsync(request);
         response.EnsureSuccessStatusCode();
         using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-        return [.. doc.RootElement.EnumerateArray().Select(u => new KeycloakUser(
-            Id: u.TryGetProperty("id", out var id) ? id.GetString() ?? "" : "",
-            Username: u.TryGetProperty("username", out var name) ? name.GetString() ?? "" : "",
-            Email: u.TryGetProperty("email", out var email) ? email.GetString() : null,
-            Enabled: u.TryGetProperty("enabled", out var enabled) && enabled.GetBoolean()))];
+        var users = new List<KeycloakUser>();
+        foreach (var u in doc.RootElement.EnumerateArray())
+        {
+            var id = u.TryGetProperty("id", out var idEl) ? idEl.GetString() ?? "" : "";
+            var roles = await ListUserRolesAsync(id);
+            users.Add(new KeycloakUser(
+                Id: id,
+                Username: u.TryGetProperty("username", out var name) ? name.GetString() ?? "" : "",
+                Email: u.TryGetProperty("email", out var email) ? email.GetString() : null,
+                Enabled: u.TryGetProperty("enabled", out var enabled) && enabled.GetBoolean(),
+                Roles: roles));
+        }
+        return users;
+    }
+
+    /// <summary>Realm-роли пользователя (для матрицы панели); сбой — пустой список, не теряем пользователя.</summary>
+    private async Task<IReadOnlyList<string>> ListUserRolesAsync(string userId)
+    {
+        using var request = await RequestAsync(HttpMethod.Get, $"users/{userId}/role-mappings/realm");
+        using var response = await _http.SendAsync(request);
+        if (!response.IsSuccessStatusCode)
+            return [];
+        using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        return [.. doc.RootElement.EnumerateArray()
+            .Where(r => r.TryGetProperty("name", out var name) && name.ValueKind == JsonValueKind.String)
+            .Select(r => r.GetProperty("name").GetString() ?? "")
+            .Where(name => name.Length > 0)];
     }
 
     /// <summary>Назначить realm-роль пользователю (роль должна существовать в Keycloak).</summary>
