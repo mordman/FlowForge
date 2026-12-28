@@ -5,10 +5,11 @@ using Microsoft.EntityFrameworkCore;
 namespace FlowForge.Persistence;
 
 /// <summary>
-/// EF-модель FlowForge — 18 таблиц (§9 durable/§14 API): тенанты, пользователи, проекты,
+/// EF-модель FlowForge — 19 таблиц (§9 durable/§14 API): тенанты, пользователи, проекты,
 /// сценарии и версии, запуски + события + результаты блоков + буферы, чекпойнты, идемпотентность,
 /// журнал эффектов, креды (AES-GCM), binary-рефы, маршруты вебхуков, расписания, переменные,
-/// теги, аудит-лог. JSON — в TEXT-колонках; байты в БД не хранятся (§1.3 — только ссылки).
+/// теги, аудит-лог, политики RBAC (M7 §13: роль → доступы к блокам).
+/// JSON — в TEXT-колонках; байты в БД не хранятся (§1.3 — только ссылки).
 /// Имена таблиц snake_case; изоляция тенантов — TenantId в каждой строке + индексы.
 /// </summary>
 public sealed class FlowForgeDbContext(DbContextOptions<FlowForgeDbContext> options)
@@ -32,9 +33,10 @@ public sealed class FlowForgeDbContext(DbContextOptions<FlowForgeDbContext> opti
     public DbSet<VariableEntity> Variables => Set<VariableEntity>();
     public DbSet<TagEntity> Tags => Set<TagEntity>();
     public DbSet<AuditLogEntity> AuditLog => Set<AuditLogEntity>();
+    public DbSet<RoleAccessEntity> RoleAccess => Set<RoleAccessEntity>();
 
     /// <summary>Число таблиц схемы — инвариант drift-guard.</summary>
-    public const int TableCount = 18;
+    public const int TableCount = 19;
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -145,6 +147,14 @@ public sealed class FlowForgeDbContext(DbContextOptions<FlowForgeDbContext> opti
             e.ToTable("audit_log");
             e.HasKey(x => x.Id);
             e.HasIndex(x => new { x.TenantId, x.At });
+        });
+        b.Entity<RoleAccessEntity>(e =>
+        {
+            // M7 (§13): политика доступа роли к блокам — JSON в TEXT-колонке
+            e.ToTable("role_access");
+            e.HasKey(x => new { x.TenantId, x.Role });
+            e.Property(x => x.Role).HasMaxLength(64);
+            e.Property(x => x.PolicyJson).HasMaxLength(65536);
         });
     }
 }
@@ -351,4 +361,18 @@ public sealed class AuditLogEntity
     public string Actor { get; set; } = "";
     public string? ErrorCode { get; set; }
     public DateTime At { get; set; }
+}
+
+/// <summary>
+/// M7 (§13): политика доступа роли к блокам платформы. TenantId+Role — ключ;
+/// PolicyJson — сериализованная RoleAccessPolicy (allowAll/allowedGroups/allowedBlocks/
+/// deniedBlocks/каналы). Управление — Admin Panel (admin/) и /api/v1/admin/roles.
+/// </summary>
+public sealed class RoleAccessEntity
+{
+    public string TenantId { get; set; } = "";
+    public string Role { get; set; } = "";
+    public string PolicyJson { get; set; } = "{}";
+    public string UpdatedBy { get; set; } = "";
+    public DateTime UpdatedAt { get; set; }
 }
