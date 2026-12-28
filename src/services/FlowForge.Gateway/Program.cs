@@ -139,8 +139,10 @@ builder.Services.AddSingleton(sp => new RoleAccessStore(
     config["FlowForge:TenantId"] ?? "default"));
 
 builder.Services.AddSingleton<FlowForge.Blocks.IDbProviderFactory, ThrowingDbFactory>();
+// Follow-up C (M6): секрет форм/согласований — вычисляем один раз: прод без конфига (dev-ключ) — fail-fast ниже
+var formsSecret = config["FlowForge:FormsSecret"] ?? "flowforge-forms-dev";
 builder.Services.AddSingleton(new InMemoryFormTicketStore(   // формы/согласования §4.16 (M2.4)
-    config["FlowForge:FormsSecret"] ?? "flowforge-forms-dev"));
+    formsSecret));
 builder.Services.AddSingleton<FlowForge.Blocks.IFormTicketStore>(
     sp => sp.GetRequiredService<InMemoryFormTicketStore>());
 builder.Services.AddHttpClient();   // System.Net.Http.IHttpClientFactory для HttpChatStores
@@ -174,8 +176,12 @@ if (app.Environment.IsProduction())
         app.Logger.LogWarning("FlowForge: Authentication:Mode=none в Production — поверхность API открыта (задайте keycloak)");
     if (string.IsNullOrWhiteSpace(corsOrigins))
         app.Logger.LogWarning("Cors:AllowedOrigins не задан в Production — CORS открыт для любых источников");
-    if (string.IsNullOrWhiteSpace(config["FlowForge:FormsSecret"]))
-        app.Logger.LogWarning("FlowForge:FormsSecret не задан в Production — токены форм/согласований подписаны dev-ключом (M6)");
+    if (formsSecret == "flowforge-forms-dev")
+        // Follow-up C (M6): fail-fast вместо предупреждения — подпись форм/согласований (§4.16)
+        // dev-ключом публично известна: тикеты подделываемы; сервис обязан не стартовать
+        throw new InvalidOperationException(
+            "FlowForge:FormsSecret не задан в Production (или равен dev-ключу flowforge-forms-dev) — " +
+            "задайте секрет до старта: подпись форм/согласований §4.16 не должна быть подделываемой");
     if (authMode == "keycloak" && string.IsNullOrWhiteSpace(internalSecret))
         app.Logger.LogWarning("Authentication:InternalSharedSecret не задан в keycloak-режиме — /internal/* отвечает 503 (сервисный токен ChatGateway→Gateway)");
     if (authMode == "keycloak" && !validateAzp)

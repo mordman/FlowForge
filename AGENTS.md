@@ -43,7 +43,7 @@ dotnet build src/FlowForge.sln && dotnet test src/FlowForge.sln   # пользо
 
 Санити-проверка solution: 37 проектов в sln, все csproj существуют на диске (admin/server — AdminPanel M7 — вне sln, собирается отдельным CI-шагом)
 (13 сервисов + 2 core + Blocks.Std + 2 SDK + 3 infra + Contracts + ClientCore + 13 тест-проектов + examples/InnValidator; MAUI и AdminPanel — вне sln, собираются отдельными CI-шагами)
-— расхождение ломает сборку.
+— расхождение ломает сборку. Поставка панели — admin/server (dotnet) + admin/client (npm/vite: typecheck + vitest + build — отдельный CI-шаг; dist коммитится, ADR-0008), как клиент /app (ADR-0007).
 
 ## Что не делать
 

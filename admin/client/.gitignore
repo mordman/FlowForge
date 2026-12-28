@@ -1,0 +1,6 @@
+# FlowForge admin/client (M7, ADR-0008) — исходники; dist коммитится как поставка панели.
+node_modules/
+.env.local
+.env
+*.log
+coverage/

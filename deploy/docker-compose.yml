@@ -53,6 +53,32 @@ services:
     image: grafana/grafana:latest
     ports: ["3001:3000"]
 
+  # M7 (§13, ADR-0008): Keycloak — realm flowforge с 5 дефолтными ролями и клиентами
+  # платформы. Включается по профилю `security` (dev-стенд без Keycloak остаётся лёгким):
+  #   docker compose --profile security up -d
+  # Realm импортируется при первом старте (том пуст) из ./keycloak/flowforge-realm.json;
+  # сид: admin/dev-only (роль admin), developer/dev-only, viewer/dev-only;
+  # confidential-клиент flowforge-admin (секрет dev-admin-secret) + сервисная учётка
+  # manage-users для панели. Внешняя БД Keycloak для dev-стенда не нужна (H2 in-memory
+  # в start-dev); персистентная конфигурация — при выносе в отдельный ADR.
+  keycloak:
+    profiles: [security]
+    image: quay.io/keycloak/keycloak:26.2
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KEYCLOAK_ADMIN: admin
+      KEYCLOAK_ADMIN_PASSWORD: dev-only
+      KC_HEALTH_ENABLED: "true"
+    ports: ["8080:8080"]
+    volumes:
+      - ./keycloak:/opt/keycloak/data/import
+    healthcheck:
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/9000 && echo -e 'GET /health/ready HTTP/1.1\\nHost: localhost:9000\\nConnection: close' >&3 && cat <&3 | grep -m 1 'status.*UP'"]
+      interval: 15s
+      timeout: 5s
+      retries: 20
+      start_period: 60s
+
 volumes:
   pgdata:
   rabbitdata:

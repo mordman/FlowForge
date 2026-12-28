@@ -1,0 +1,140 @@
+{
+  "$schema": "https://keycloak.org/json-schema/migration-realm.json",
+  "realm": "flowforge",
+  "displayName": "FlowForge — платформа визуальной автоматизации (dev-realm, M7)",
+  "enabled": true,
+  "sslRequired": "external",
+  "registrationAllowed": false,
+  "resetPasswordAllowed": false,
+  "bruteForceProtected": true,
+  "roles": {
+    "realm": [
+      {
+        "name": "admin",
+        "description": "Администратор платформы: все блоки, панель управления, политики ролей (§13)"
+      },
+      {
+        "name": "developer",
+        "description": "Разработчик сценариев: все блоки, без управления ролями (§13)"
+      },
+      {
+        "name": "integrator",
+        "description": "Интеграционный инженер: обмен сообщениями, сеть, очереди, ETL (§13)"
+      },
+      {
+        "name": "analyst",
+        "description": "Аналитик: данные, документы, AI — без интеграций и оборудования (§13)"
+      },
+      {
+        "name": "viewer",
+        "description": "Наблюдатель: просмотр каталога и сценариев (§13)"
+      }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "flowforge-gateway",
+      "name": "FlowForge Gateway / SPA (dev)",
+      "description": "Public-клиент SPA и dev-доступ к /api/v1 (JWT Bearer; azp из allowlist H4)",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": true,
+      "redirectUris": [
+        "http://localhost:5173/*",
+        "http://localhost:5000/*",
+        "http://localhost:5100/*"
+      ],
+      "webOrigins": [
+        "http://localhost:5173",
+        "http://localhost:5000",
+        "http://localhost:5100"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256"
+      }
+    },
+    {
+      "clientId": "flowforge-admin",
+      "name": "FlowForge Admin Panel",
+      "description": "Confidential-клиент панели (Authorization Code + PKCE, M7 ADR-0008) + сервисная учётка manage-users",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "dev-admin-secret",
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "redirectUris": [
+        "http://localhost:5100/*",
+        "http://localhost:5174/*"
+      ],
+      "webOrigins": [
+        "http://localhost:5100",
+        "http://localhost:5174"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256"
+      }
+    }
+  ],
+  "users": [
+    {
+      "id": "6f1c2a10-0000-4000-8000-0000000000a1",
+      "username": "service-account-flowforge-admin",
+      "enabled": true,
+      "serviceAccountClientId": "flowforge-admin",
+      "clientRoles": {
+        "realm-management": ["manage-users"]
+      }
+    },
+    {
+      "id": "6f1c2a10-0000-4000-8000-0000000000a2",
+      "username": "admin",
+      "enabled": true,
+      "email": "admin@flowforge.local",
+      "emailVerified": true,
+      "firstName": "Admin",
+      "lastName": "Dev",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "dev-only",
+          "temporary": false
+        }
+      ],
+      "realmRoles": ["admin"]
+    },
+    {
+      "id": "6f1c2a10-0000-4000-8000-0000000000a3",
+      "username": "developer",
+      "enabled": true,
+      "email": "developer@flowforge.local",
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "dev-only",
+          "temporary": false
+        }
+      ],
+      "realmRoles": ["developer"]
+    },
+    {
+      "id": "6f1c2a10-0000-4000-8000-0000000000a4",
+      "username": "viewer",
+      "enabled": true,
+      "email": "viewer@flowforge.local",
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "dev-only",
+          "temporary": false
+        }
+      ],
+      "realmRoles": ["viewer"]
+    }
+  ]
+}
