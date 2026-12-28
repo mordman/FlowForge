@@ -1,5 +1,6 @@
 using System.Net.Http.Headers;
 using FlowForge.AdminPanel;
+using Microsoft.AspNetCore.Authentication;
 
 // FlowForge.AdminPanel (M7, ADR-0008) — отдельный проект панели управления платформой.
 // Задачи (§13 «настройка доступов к блокам»): OIDC-вход через Keycloak (Authorization Code +
@@ -94,14 +95,14 @@ app.MapGet("/admin/logout", async (HttpContext http) =>
     return Results.LocalRedirect("/");
 });
 
-// ── Прокси на Gateway: /admin/api/gateway/** → {gatewayBase}/api/v1/** ──────
+// ── Прокси на Gateway: /admin/api/gateway/{**path} → {gatewayBase}/api/v1/{path} ──
 // Переносит access-токен пользователя (SaveTokens) — ролевые гварды и AdminOnly
 // срабатывают в Gateway на реальном токене. В none-режиме уходит без токена (dev).
 app.MapMethods("/admin/api/gateway/{**path}",
     ["GET", "POST", "PUT", "DELETE", "PATCH"], async (
     string path, HttpContext http, IHttpClientFactory factory) =>
 {
-    using var client = factory.CreateClient("gateway");
+    using var client = factory.CreateClient();
     client.BaseAddress = new Uri(gatewayBase + "/api/v1/");
 
     using var request = new HttpRequestMessage(new HttpMethod(http.Request.Method), path);
