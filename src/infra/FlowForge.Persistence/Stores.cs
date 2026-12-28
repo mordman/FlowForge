@@ -39,6 +39,60 @@ public sealed class DbRunStore(DbContextOptions<FlowForgeDbContext> options) : I
 
         return result;
     }
+
+    /// <summary>Follow-up B (M3): страница запусков одним SQL-запросом (+ счётчики узлов GROUP BY) —
+    /// вместо ListAsync: полная выборка + RunStateMapper.LoadAsync на каждый run (N+1 тяжёлых загрузок).</summary>
+    public async Task<RunPage> PageAsync(int skip, int take, string? workflowId = null, RunStatus? status = null,
+        string? tenantId = null, string? userId = null, CancellationToken ct = default)
+    {
+        await using var db = new FlowForgeDbContext(options);
+        var query = db.Runs.AsNoTracking();
+        if (workflowId is not null)
+            query = query.Where(r => r.WorkflowId == workflowId);
+        if (status is not null)
+            query = query.Where(r => r.Status == status.ToString());   // Status — строка в RunEntity
+        if (tenantId is not null)
+            query = query.Where(r => r.TenantId == tenantId);
+        if (userId is not null)
+            query = query.Where(r => r.UserId == userId);
+
+        var total = await query.CountAsync(ct);
+        var page = await query.OrderByDescending(r => r.StartedAt)
+            .Skip(Math.Max(0, skip)).Take(Math.Max(0, take))
+            .ToListAsync(ct);
+
+        var ids = page.Select(r => r.Id).ToList();
+        var counts = new Dictionary<string, (int NodesTotal, int NodesSucceeded, int NodesFailed)>(StringComparer.Ordinal);
+        if (ids.Count > 0)
+        {
+            var grouped = await db.BlockResults.AsNoTracking()
+                .Where(b => ids.Contains(b.RunId))
+                .GroupBy(b => b.RunId)
+                .Select(g => new
+                {
+                    RunId = g.Key,
+                    NodesTotal = g.Count(),
+                    NodesSucceeded = g.Count(x => x.Status == "Succeeded"),
+                    NodesFailed = g.Count(x => x.Status == "Failed"),
+                })
+                .ToListAsync(ct);
+            foreach (var row in grouped)
+                counts[row.RunId] = (row.NodesTotal, row.NodesSucceeded, row.NodesFailed);
+        }
+
+        var items = [.. page.Select(r =>
+        {
+            var (nodesTotal, nodesSucceeded, nodesFailed) =
+                counts.TryGetValue(r.Id, out var c) ? c : (0, 0, 0);
+            return new RunRow(
+                r.Id, r.WorkflowId, r.WorkflowName, r.TenantId, r.UserId,
+                Enum.Parse<RunStatus>(r.Status),
+                new DateTimeOffset(r.StartedAt, TimeSpan.Zero),
+                r.FinishedAt is { } f ? new DateTimeOffset(f, TimeSpan.Zero) : null,
+                r.Error, nodesTotal, nodesSucceeded, nodesFailed);
+        })];
+        return new RunPage(total, items);
+    }
 }
 
 /// <summary>Сценарии + версии (§14): latest по CurrentVersion или конкретная версия.</summary>

@@ -42,6 +42,7 @@ public sealed class RoleAccessStore(DbContextOptions<FlowForgeDbContext> options
 
     private readonly object _sync = new();
     private IReadOnlyList<RoleAccessPolicy>? _cache;
+    private DateTimeOffset _cacheExpiresAt;   // Follow-up B (M5): TTL — расхождение реплик Gateway ≤30 c
 
     /// <summary>db | seed (дефолты без записей) | fallback (старая схема без role_access).</summary>
     public string StorageMode { get; private set; } = "db";
@@ -107,11 +108,11 @@ public sealed class RoleAccessStore(DbContextOptions<FlowForgeDbContext> options
 
     private IReadOnlyList<RoleAccessPolicy> EnsureLoaded()
     {
-        if (_cache is not null)
+        if (_cache is not null && DateTimeOffset.UtcNow < _cacheExpiresAt)
             return _cache;
         lock (_sync)
         {
-            if (_cache is not null)
+            if (_cache is not null && DateTimeOffset.UtcNow < _cacheExpiresAt)
                 return _cache;
             try
             {
@@ -135,6 +136,7 @@ public sealed class RoleAccessStore(DbContextOptions<FlowForgeDbContext> options
                 StorageMode = "fallback";
             }
         }
+        _cacheExpiresAt = DateTimeOffset.UtcNow.AddSeconds(30);   // M5: TTL кеша политик (pub/sub-инвалидация — M7+)
         return _cache;
     }
 
