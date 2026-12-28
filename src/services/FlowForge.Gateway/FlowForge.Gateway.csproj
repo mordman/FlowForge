@@ -6,7 +6,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>FlowForge.Gateway</RootNamespace>
-    <Description>FlowForge.Gateway — M1.3c: co-host API /api/v1 (§14) + SignalR /hubs/runs + Scheduler TIM-01 (cron, misfire/overlap); YARP-выделение — M2.</Description>
+    <Description>FlowForge.Gateway — M1.3c: co-host API /api/v1 (§14) + SignalR /hubs/runs + Scheduler TIM-01 (cron, misfire/overlap); YARP-выделение — M2. M7 (§13): Keycloak JWT + RBAC-доступы к блокам.</Description>
   </PropertyGroup>
 
   <ItemGroup>
@@ -29,6 +29,8 @@
     <PackageReference Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.22.0" />
     <!-- §18-10: Scalar UI (MIT) — интерактивная документация /scalar поверх /openapi/v1.json -->
     <PackageReference Include="Scalar.AspNetCore" Version="3.6.0" />
+    <!-- M7 (§13, ADR-0008): Keycloak — JWT Bearer validation (10.0.16: без CVE) -->
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.16" />
   </ItemGroup>
 
   <ItemGroup>
