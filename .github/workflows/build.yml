@@ -71,6 +71,8 @@ jobs:
         with:
           dotnet-version: 10.0.x
       - run: dotnet build src/FlowForge.sln -c Release
+      - name: AdminPanel (admin/server — вне sln, M7 ADR-0008)
+        run: dotnet build admin/server/FlowForge.AdminPanel.csproj -c Release
       - run: >-
           dotnet test src/FlowForge.sln -c Release --no-build
           --blame-hang-timeout 3m --blame-hang-dump-type mini
