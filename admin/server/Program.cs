@@ -17,6 +17,7 @@ var gatewayBase = (config["AdminPanel:Gateway"] ?? "http://localhost:5000").Trim
 
 builder.Services.AddHealthChecks();
 builder.Services.AddHttpClient();   // KeycloakAdminClient + прокси Gateway
+builder.Services.AddHttpClient<KeycloakAdminClient>();   // M7: Keycloak Admin REST (сервисная учётка — опционально)
 
 // ── Аутентификация: OIDC (keycloak) или открытый dev (none) ────────────────
 if (mode == "keycloak")
