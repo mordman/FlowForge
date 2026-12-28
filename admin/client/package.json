@@ -1,0 +1,28 @@
+{
+  "name": "flowforge-admin-client",
+  "private": true,
+  "version": "1.0.0",
+  "description": "FlowForge Admin Panel — React-клиент (M7, ADR-0008): вход, дашборд, матрица ролей §13, пользователи Keycloak",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc --noEmit",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "jsdom": "^31.3.0",
+    "typescript": "^5.9.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  }
+}
