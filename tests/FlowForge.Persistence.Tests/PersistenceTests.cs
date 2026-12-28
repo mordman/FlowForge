@@ -13,8 +13,9 @@ using Xunit.Sdk;
 namespace FlowForge.Persistence.Tests;
 
 /// <summary>
-/// M1.3b (§9, §14): 19 таблиц (M7 §13: +role_access), durable Run через границы экземпляров движка,
-/// идемпотентность/эффекты/чекпойнты/креды/binary per-tenant, drift-guard PG-схемы.
+/// M1.3b (§9, §14): 20 таблиц (M7 §13: +role_access; follow-up D / ADR-0009: +form_tickets),
+/// durable Run через границы экземпляров движка, идемпотентность/эффекты/чекпойнты/креды/binary
+/// per-tenant, drift-guard PG-схемы.
 /// </summary>
 public sealed class PersistenceTests : IAsyncDisposable
 {
@@ -43,10 +44,10 @@ public sealed class PersistenceTests : IAsyncDisposable
     private DbContextOptions<FlowForgeDbContext> Options
         => new DbContextOptionsBuilder<FlowForgeDbContext>().UseSqlite(_connection).Options;
 
-    // ── схема ──────────────────────────────────────────────────────────────
+    // ── схема ──────────────────────────────────────────────────────────────────────
 
     [Fact]
-    public void Schema_has_19_tables_for_both_providers()
+    public void Schema_has_20_tables_for_both_providers()
     {
         foreach (var provider in new[] { "postgres", "sqlite" })
         {
@@ -57,6 +58,7 @@ public sealed class PersistenceTests : IAsyncDisposable
             Assert.Matches(@"CREATE TABLE\s+""?effect_journal""?\s*\(", script);
             Assert.Matches(@"CREATE TABLE\s+""?audit_log""?\s*\(", script);
             Assert.Matches(@"CREATE TABLE\s+""?role_access""?\s*\(", script);
+            Assert.Matches(@"CREATE TABLE\s+""?form_tickets""?\s*\(", script);   // follow-up D (ADR-0009)
         }
     }
 
@@ -96,7 +98,7 @@ public sealed class PersistenceTests : IAsyncDisposable
         return ".";
     }
 
-    // ── RunStore: полный roundtrip ────────────────────────────────────────
+    // ── RunStore: полный roundtrip ────────────────────────────────────────────────
 
     [Fact]
     public async Task RunStore_roundtrips_full_state()
@@ -168,7 +170,7 @@ public sealed class PersistenceTests : IAsyncDisposable
         Assert.Equal(new[] { "r1", "r3" }, listed.Select(r => r.RunId).OrderBy(x => x).ToArray());
     }
 
-    // ── WorkflowRepository ───────────────────────────────────────────────
+    // ── WorkflowRepository ───────────────────────────────────────────────────────
 
     [Fact]
     public async Task WorkflowRepository_saves_and_resolves_versions()
@@ -202,7 +204,7 @@ public sealed class PersistenceTests : IAsyncDisposable
                 "edges": [ { "from": "start", "to": "gen" } ] } }
             """)!.AsObject());
 
-    // ── конвейерные порты (§12/§9) ────────────────────────────────────────
+    // ── конвейерные порты (§12/§9) ────────────────────────────────────────────────────
 
     [Fact]
     public async Task CheckpointStore_persists_refs()
@@ -272,7 +274,7 @@ public sealed class PersistenceTests : IAsyncDisposable
         Assert.Equal("SMTP_DOWN", rows.Single(r => r.Id == failedId).ErrorCode);
     }
 
-    // ── креды (§7, write-only) ────────────────────────────────────────────
+    // ── креды (§7, write-only) ────────────────────────────────────────────────
 
     [Fact]
     public async Task CredentialHub_is_write_only_and_per_tenant()
@@ -308,12 +310,12 @@ public sealed class PersistenceTests : IAsyncDisposable
         await Assert.ThrowsAsync<KeyNotFoundException>(() => hubA.ResolveAsync("cred://smtp"));
     }
 
-    // ── binary (§1.3: в БД только ссылки) ──────────────────────────────────
+    // ── binary (§1.3: в БД только ссылки) ────────────────────────────────────────────────
 
     [Fact]
     public async Task BinaryStore_keeps_bytes_on_disk_and_refs_in_db()
     {
-        var dir = Path.Combine(Path.GetTempPath(), $"ffbin-{Guid.NewGuid():N}");
+        var dir = Path.Combine(Path.GetTempPath(), $"ffbin-{Guid.NewGuid():N}.db");
         var store = new DbBinaryStore(Options, "t1", dir);
         var payload = "hello flowforge"u8.ToArray();
 
@@ -382,7 +384,100 @@ public sealed class PersistenceTests : IAsyncDisposable
         Assert.Contains("allowAllBlocks", policy.PolicyJson);
     }
 
-    // ── флагман: durable resume через границы экземпляров движка ───────────
+    // ── тикеты форм/согласований (§4.16, follow-up D / ADR-0009) ───────────────────────────
+
+    [Fact]
+    public async Task FormTicketStore_roundtrips_and_is_single_use()
+    {
+        var store = new DbFormTicketStore(Options, "t1", "secret-1");
+
+        var issued = await store.IssueAsync(Ticket("tok-rt"));
+        Assert.NotEqual("", issued.Signature);                       // подпись выдана
+        Assert.True(store.VerifySignature(issued));
+
+        var loaded = await store.GetAsync("tok-rt");
+        Assert.NotNull(loaded);
+        Assert.Equal("Заявка", loaded!.Title);
+        Assert.Equal("E-mail", loaded.Fields[0].Label);                 // поля пережили JSON-раундтрип
+        Assert.Equal(issued.Signature, loaded.Signature);              // пересчитана тем же секретом
+
+        var found = await store.FindAsync("run-x", "form:n");        // движок ищет активную карточку
+        Assert.NotNull(found);
+        Assert.Equal("tok-rt", found!.Token);
+
+        var consumed = await store.ConsumeAsync("tok-rt");
+        Assert.NotNull(consumed);
+        Assert.True(consumed!.Used);                                 // single-use: строка погашена
+        Assert.Null(await store.FindAsync("run-x", "form:n"));      // погашенная не находится
+        Assert.True((await store.GetAsync("tok-rt"))!.Used);         // GetAsync всё ещё читает строку
+
+        await Assert.ThrowsAsync<KeyNotFoundException>(
+            () => store.AppendDecisionAsync("tok-missing", new JsonObject { ["decision"] = "x", ["by"] = "y" }));
+    }
+
+    [Fact]
+    public async Task FormTicketStore_collects_quorum_decisions_and_rejects_duplicates()
+    {
+        var store = new DbFormTicketStore(Options, "t1", "secret-1");
+        await store.IssueAsync(new FormTicket(
+            "tok-quorum", "", "wf-a", "run-a", "appr", "approval:appr", "approval", "Оплата",
+            [], ["approve", "reject"], 2, [], false, DateTimeOffset.UtcNow.AddHours(24)));
+
+        await store.AppendDecisionAsync("tok-quorum", new JsonObject
+        {
+            ["decision"] = "approve", ["by"] = "boss1",
+        });
+        await Assert.ThrowsAsync<InvalidOperationException>(() => store.AppendDecisionAsync(
+            "tok-quorum", new JsonObject { ["decision"] = "approve", ["by"] = "boss1" }));   // дубль голосующего
+
+        var ticket = await store.GetAsync("tok-quorum");
+        Assert.Single(ticket!.Decisions);                            // дубль не записан
+
+        await store.AppendDecisionAsync("tok-quorum", new JsonObject
+        {
+            ["decision"] = "approve", ["by"] = "boss2",
+        });
+        ticket = await store.GetAsync("tok-quorum");
+        Assert.Equal(2, ticket!.Decisions.Count);                    // кворум собран — решения в БД
+        Assert.Equal("boss2", ticket.Decisions[1]["by"]?.ToString());
+    }
+
+    [Fact]
+    public async Task FormTicketStore_falls_back_to_memory_on_legacy_schema()
+    {
+        // БД до follow-up D: таблицы form_tickets нет → деградация до in-memory
+        using (var db = CreateContext())
+        {
+            db.Database.ExecuteSqlRaw("DROP TABLE form_tickets");
+        }
+
+        var store = new DbFormTicketStore(Options, "t1", "secret-1");
+        Assert.Equal("db", store.StorageMode);
+
+        var issued = await store.IssueAsync(Ticket("tok-legacy"));
+        Assert.Equal("fallback", store.StorageMode);
+        Assert.NotNull(await store.GetAsync(issued.Token));
+        var consumed = await store.ConsumeAsync(issued.Token);
+        Assert.True(consumed!.Used);
+    }
+
+    [Fact]
+    public async Task FormTicketStore_purges_expired_tickets_on_issue()
+    {
+        var store = new DbFormTicketStore(Options, "t1", "secret-1");
+        await store.IssueAsync(Ticket("tok-exp", DateTimeOffset.UtcNow.AddSeconds(-1)));   // уже истёк
+        await store.IssueAsync(Ticket("tok-fresh"));
+
+        Assert.Null(await store.GetAsync("tok-exp"));               // истёкший удалён при выдаче нового
+        Assert.NotNull(await store.GetAsync("tok-fresh"));
+    }
+
+    private static FormTicket Ticket(string token, DateTimeOffset? expiresAt = null) => new(
+        token, "", "wf-f", "run-x", "n", "form:n", "form", "Заявка",
+        [new FormField("email", "E-mail", "email", true)],
+        [], 1, [], false, expiresAt ?? DateTimeOffset.UtcNow.AddHours(24));
+
+    // ── флагман: durable resume через границы экземпляров движка ───────────────────────
 
     private sealed class GenBlock : IBlock
     {
