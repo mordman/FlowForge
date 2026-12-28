@@ -24,6 +24,26 @@ var config = builder.Configuration;
 // keycloak (JWT Bearer против realm Keycloak) | test (X-Test-User/X-Test-Roles — только CI, TestAuth.cs)
 var authMode = config["Authentication:Mode"] ?? "none";
 
+// Follow-up A (H2, §8): сервисный секрет внутренней поверхности /internal/* (ChatGateway → Gateway).
+// Задан — обязателен заголовок X-Internal-Token; keycloak-режим без секрета — 503 (fail closed);
+// none/test без секрета — открыто, как в M0–M6 (dev-паритет; прод-предупреждение — M9).
+var internalSecret = config["Authentication:InternalSharedSecret"];
+
+// Follow-up A (H4, §13): allowlist клиентов Keycloak. У public-клиентов aud неинформативен
+// («account»), поэтому валидируется azp — клиент, получивший токен. Дефолт: клиенты платформы
+// (gateway + admin + SpaClientId из конфига); явный список — Authentication:Keycloak:AllowedClients (CSV).
+var allowedClients = new List<string>();
+if (config["Authentication:Keycloak:AllowedClients"] is { Length: > 0 } clientsCsv)
+    allowedClients.AddRange(clientsCsv.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+else
+{
+    allowedClients.Add("flowforge-gateway");
+    if (config["Authentication:Keycloak:SpaClientId"] is { Length: > 0 } spaClient)
+        allowedClients.Add(spaClient);
+    allowedClients.Add("flowforge-admin");   // Admin Panel (M7, admin/server/Program.cs)
+}
+var validateAzp = config["Authentication:Keycloak:DisableClientValidation"] != "true";   // явный opt-out
+
 builder.Services.AddHealthChecks();
 builder.Services.AddFlowForgeTelemetry();   // §11 M5.2a: OTel трейсы/метрики (OTLP по env)
 builder.Services.AddSignalR();
@@ -59,7 +79,18 @@ if (authMode == "keycloak")
                 o.TokenValidationParameters.ValidateAudience = false;   // public-клиенты Keycloak часто без aud
             o.Events = new JwtBearerEvents
             {
-                OnTokenValidated = ctx => { KeycloakClaims.AddRoleClaims(ctx); return Task.CompletedTask; },
+                OnTokenValidated = ctx =>
+                {
+                    KeycloakClaims.AddRoleClaims(ctx);
+                    // Follow-up A (H4, §13): azp-allowlist — токен должен быть выпущен клиенту платформы
+                    if (validateAzp && allowedClients.Count > 0)
+                    {
+                        var azp = ctx.Principal?.FindFirst("azp")?.Value ?? "";
+                        if (!allowedClients.Contains(azp, StringComparer.OrdinalIgnoreCase))
+                            ctx.Fail($"AZP_NOT_ALLOWED: токен выпущен клиенту «{azp}» вне allowlist ({string.Join(", ", allowedClients)}); задайте Authentication:Keycloak:AllowedClients или DisableClientValidation=true");
+                    }
+                    return Task.CompletedTask;
+                },
             };
         });
     builder.Services.AddAuthorization(o => o.AddPolicy("AdminOnly", p => p.RequireRole("admin")));
@@ -125,13 +156,31 @@ builder.Services.AddSingleton<FlowForge.Blocks.IHttpClientFactory, ThrowingHttpF
 builder.Services.Replace(ServiceDescriptor.Singleton<IRunStore>(sp =>
     new BroadcastingRunStore(
         sp.GetRequiredService<DbContextOptions<FlowForgeDbContext>>(),
-        sp.GetRequiredService<IRunEventNotifier>())));
+        sp.GetRequiredService<IRunEventNotifier>(),
+        sp.GetRequiredService<RunCompletionWaiter>())));   // M2: событийное завершение вебхуков
 builder.Services.AddSingleton<IRunEventNotifier, SignalRRunNotifier>();
+builder.Services.AddSingleton<RunCompletionWaiter>();   // Follow-up B (M2): ожидание терминального статуса
+builder.Services.AddSingleton<WebhookRouteCache>();    // Follow-up B (M4): кеш вебхук-маршрутов
 builder.Services.AddHostedService<SchedulerHostedService>();
 
 var app = builder.Build();
 app.MapOpenApi();   // GET /openapi/v1.json
 app.MapScalarApiReference();   // GET /scalar — интерактивная документация API (§18-10, ADR-0006)
+
+// Follow-up A (M9): прод с dev-дефолтами — громкие предупреждения в лог (поверхность не блокируем).
+if (app.Environment.IsProduction())
+{
+    if (authMode == "none")
+        app.Logger.LogWarning("FlowForge: Authentication:Mode=none в Production — поверхность API открыта (задайте keycloak)");
+    if (string.IsNullOrWhiteSpace(corsOrigins))
+        app.Logger.LogWarning("Cors:AllowedOrigins не задан в Production — CORS открыт для любых источников");
+    if (string.IsNullOrWhiteSpace(config["FlowForge:FormsSecret"]))
+        app.Logger.LogWarning("FlowForge:FormsSecret не задан в Production — токены форм/согласований подписаны dev-ключом (M6)");
+    if (authMode == "keycloak" && string.IsNullOrWhiteSpace(internalSecret))
+        app.Logger.LogWarning("Authentication:InternalSharedSecret не задан в keycloak-режиме — /internal/* отвечает 503 (сервисный токен ChatGateway→Gateway)");
+    if (authMode == "keycloak" && !validateAzp)
+        app.Logger.LogWarning("Authentication:Keycloak:DisableClientValidation=true — принимаются токены любого клиента realm (H4)");
+}
 
 // схема БД (M1: EnsureCreated; версионные миграции — блок DB-15, M2)
 using (var scope = app.Services.CreateScope())
@@ -229,8 +278,11 @@ api.MapGet("/projects", async (FlowForgeDbContext db) =>
     var list = await db.Projects.OrderBy(p => p.Id).ToListAsync();
     return Results.Ok(list.Select(p => new { p.Id, p.Name, p.Description }));
 });
-api.MapPost("/projects", async (ProjectDto dto, FlowForgeDbContext db) =>
+// M8 (§13, follow-up A): проекты — часть поверхности редактирования (гвард canEditWorkflows)
+api.MapPost("/projects", async (HttpContext http, ProjectDto dto, FlowForgeDbContext db, RoleAccessStore roleAccess) =>
 {
+    if (RbacUser.From(http) is { } user && !roleAccess.Capabilities(user.Roles).CanEditWorkflows)
+        return Results.Json(new { error = "RBAC_EDIT_DENIED", message = "роль без права создания проектов" }, statusCode: 403);
     var entity = new ProjectEntity { Id = dto.Id ?? $"prj-{Guid.NewGuid():N}"[..16], Name = dto.Name, Description = dto.Description ?? "", CreatedAt = DateTime.UtcNow };
     db.Projects.Add(entity);
     await db.SaveChangesAsync();
@@ -242,7 +294,7 @@ api.MapGet("/workflows", async (IWorkflowRepository repo) =>
     Results.Ok((await repo.ListAsync()).Select(w => new { w.Id, w.Version, name = w.Metadata.Name })));
 
 // M7 (§13): сохранение сценария — право роли + все блоки определения в её доступе (RBACEditGuard)
-api.MapPost("/workflows", async (HttpContext http, JsonObject body, IWorkflowRepository repo, BlockRegistry registry, RoleAccessStore roleAccess) =>
+api.MapPost("/workflows", async (HttpContext http, JsonObject body, IWorkflowRepository repo, BlockRegistry registry, RoleAccessStore roleAccess, WebhookRouteCache routesCache) =>
 {
     var (definition, error) = ParseWorkflow(body, registry);
     if (definition is null)
@@ -250,12 +302,14 @@ api.MapPost("/workflows", async (HttpContext http, JsonObject body, IWorkflowRep
     if (RbacEditGuard(http, roleAccess, definition) is { } denial)
         return denial;
     await repo.SaveAsync(definition);
+    routesCache.Invalidate();   // M4: вебхук-маршруты пересчитаются сразу
     return Results.Created($"/api/v1/workflows/{definition.Id}", new { definition.Id, definition.Version });
 });
 
 
 // 22-25. Окружения, Git-синк и шаблоны (§6, M2.5)
 var activeEnvironment = config["FlowForge:Environment"] ?? "dev";
+var tenantId = config["FlowForge:TenantId"] ?? "default";   // H3 (§13): тенант чтений запусков
 var syncDirectory = config["FlowForge:SyncDirectory"]
     ?? Path.Combine(Path.GetTempPath(), "flowforge-sync");
 var jsonIndented = new JsonSerializerOptions { WriteIndented = true };
@@ -263,8 +317,11 @@ var jsonIndented = new JsonSerializerOptions { WriteIndented = true };
 static IReadOnlyList<(string Id, string Title, string Description, JsonObject Dsl)> LoadTemplates()
     => [.. FlowForge.Gateway.Templates.List().Select(t => (t.Id, t.Title, t.Description, t.Dsl))];
 
-api.MapGet("/workflows/{id}/export", async (string id, IWorkflowRepository repo) =>
+api.MapGet("/workflows/{id}/export", async (HttpContext http, string id, IWorkflowRepository repo, RoleAccessStore roleAccess) =>
 {
+    // M8 (§13): экспорт DSL — гвард canEditWorkflows (как POST /sync/export)
+    if (RbacUser.From(http) is { } user && !roleAccess.Capabilities(user.Roles).CanEditWorkflows)
+        return Results.Json(new { error = "RBAC_EXPORT_DENIED", message = "роль без права экспорта сценариев" }, statusCode: 403);
     if (await repo.GetAsync(id) is not { } definition)
         return Results.NotFound(new { error = $"сценарий {id} не найден" });
     var json = definition.ToJson().ToJsonString(jsonIndented);
@@ -274,7 +331,7 @@ api.MapGet("/workflows/{id}/export", async (string id, IWorkflowRepository repo)
 });
 
 api.MapPost("/workflows/import", async (
-    HttpContext http, JsonObject body, IWorkflowRepository repo, BlockRegistry registry, RoleAccessStore roleAccess) =>
+    HttpContext http, JsonObject body, IWorkflowRepository repo, BlockRegistry registry, RoleAccessStore roleAccess, WebhookRouteCache routesCache) =>
 {
     var (definition, error) = ParseWorkflow(body, registry);
     if (definition is null)
@@ -282,12 +339,16 @@ api.MapPost("/workflows/import", async (
     if (RbacEditGuard(http, roleAccess, definition) is { } denial)
         return denial;
     await repo.SaveAsync(definition);
+    routesCache.Invalidate();   // M4: вебхук-маршруты пересчитаются сразу
     return Results.Created($"/api/v1/workflows/{definition.Id}",
         new { definition.Id, definition.Version, environments = definition.Environments?.Count ?? 0 });
 });
 
-api.MapPost("/sync/export", async (IWorkflowRepository repo) =>
+api.MapPost("/sync/export", async (HttpContext http, IWorkflowRepository repo, RoleAccessStore roleAccess) =>
 {
+    // M8 (§13): выгрузка всех сценариев тенанта — гвард canEditWorkflows (не viewer)
+    if (RbacUser.From(http) is { } user && !roleAccess.Capabilities(user.Roles).CanEditWorkflows)
+        return Results.Json(new { error = "RBAC_EXPORT_DENIED", message = "роль без права экспорта сценариев" }, statusCode: 403);
     Directory.CreateDirectory(syncDirectory);
     var exported = 0;
     foreach (var workflow in await repo.ListAsync())
@@ -303,7 +364,7 @@ api.MapPost("/sync/export", async (IWorkflowRepository repo) =>
     return Results.Ok(new { directory = syncDirectory, exported });
 });
 
-api.MapPost("/sync/import", async (HttpContext http, IWorkflowRepository repo, BlockRegistry registry, RoleAccessStore roleAccess) =>
+api.MapPost("/sync/import", async (HttpContext http, IWorkflowRepository repo, BlockRegistry registry, RoleAccessStore roleAccess, WebhookRouteCache routesCache) =>
 {
     if (!Directory.Exists(syncDirectory))
         return Results.NotFound(new { error = $"синк-каталог {syncDirectory} не существует" });
@@ -333,6 +394,7 @@ api.MapPost("/sync/import", async (HttpContext http, IWorkflowRepository repo, B
             failed.Add($"{Path.GetFileName(file)}: {ex.Message}");
         }
     }
+    routesCache.Invalidate();   // M4: импорт мог добавить/убрать вебхук-узлы
     return Results.Ok(new { directory = syncDirectory, imported, failed });
 });
 
@@ -343,7 +405,7 @@ api.MapGet("/templates", () => Results.Ok(LoadTemplates().Select(t => new
 })));
 
 api.MapPost("/templates/{id}/instantiate", async (
-    HttpContext http, string id, JsonObject body, IWorkflowRepository repo, BlockRegistry registry, RoleAccessStore roleAccess) =>
+    HttpContext http, string id, JsonObject body, IWorkflowRepository repo, BlockRegistry registry, RoleAccessStore roleAccess, WebhookRouteCache routesCache) =>
 {
     var template = LoadTemplates().FirstOrDefault(t => t.Id == id);
     if (template.Id is null)
@@ -363,16 +425,22 @@ api.MapPost("/templates/{id}/instantiate", async (
     if (RbacEditGuard(http, roleAccess, definition) is { } denial)
         return denial;
     await repo.SaveAsync(definition);
+    routesCache.Invalidate();   // M4: вебхук-маршруты пересчитаются сразу
     return Results.Created($"/api/v1/workflows/{definition.Id}",
         new { definition.Id, definition.Version, template = id });
 });
 
-api.MapGet("/workflows/{id}", async (string id, IWorkflowRepository repo) =>
-    await repo.GetAsync(id) is { } definition
+api.MapGet("/workflows/{id}", async (HttpContext http, string id, IWorkflowRepository repo, RoleAccessStore roleAccess) =>
+{
+    // M8 (§13): полный DSL сценария — только ролям с правом редактирования (список имён — GET /workflows)
+    if (RbacUser.From(http) is { } user && !roleAccess.Capabilities(user.Roles).CanEditWorkflows)
+        return Results.Json(new { error = "RBAC_EDIT_DENIED", message = "роль без права чтения определений сценариев (список имён — GET /workflows)" }, statusCode: 403);
+    return await repo.GetAsync(id) is { } definition
         ? Results.Ok(definition.ToJson())
-        : Results.NotFound(new { error = $"сценарий {id} не найден" }));
+        : Results.NotFound(new { error = $"сценарий {id} не найден" });
+});
 
-api.MapPut("/workflows/{id}", async (HttpContext http, string id, JsonObject body, IWorkflowRepository repo, BlockRegistry registry, RoleAccessStore roleAccess) =>
+api.MapPut("/workflows/{id}", async (HttpContext http, string id, JsonObject body, IWorkflowRepository repo, BlockRegistry registry, RoleAccessStore roleAccess, WebhookRouteCache routesCache) =>
 {
     var (definition, error) = ParseWorkflow(body, registry);
     if (definition is null)
@@ -382,10 +450,11 @@ api.MapPut("/workflows/{id}", async (HttpContext http, string id, JsonObject bod
     if (RbacEditGuard(http, roleAccess, definition) is { } denial)
         return denial;
     await repo.SaveAsync(definition);
+    routesCache.Invalidate();   // M4: вебхук-маршруты пересчитаются сразу
     return Results.Ok(new { id, definition.Version });
 });
 
-api.MapPost("/workflows/{id}/activate", async (HttpContext http, string id, ActivateDto dto, IWorkflowRepository repo, RoleAccessStore roleAccess) =>
+api.MapPost("/workflows/{id}/activate", async (HttpContext http, string id, ActivateDto dto, IWorkflowRepository repo, RoleAccessStore roleAccess, WebhookRouteCache routesCache) =>
 {
     var definition = await repo.GetAsync(id, dto.Version);
     if (definition is null)
@@ -393,6 +462,7 @@ api.MapPost("/workflows/{id}/activate", async (HttpContext http, string id, Acti
     if (RbacEditGuard(http, roleAccess, definition) is { } denial)
         return denial;
     await repo.SaveAsync(definition);   // CurrentVersion = эта версия
+    routesCache.Invalidate();   // M4: активация меняет Latest — пересчитаем маршруты
     return Results.Ok(new { id, active = definition.Version });
 });
 
@@ -435,22 +505,25 @@ api.MapPost("/runs", async (HttpContext http, RunRequestDto dto, RunExecutor exe
     return Results.Accepted($"/api/v1/runs/{runId}", new { runId, workflowId = dto.WorkflowId });
 });
 
-api.MapGet("/runs/{id}", async (string id, IRunStore store) =>
-    await store.GetAsync(id) is { } state
-        ? Results.Ok(RunResponse.From(state))
-        : Results.NotFound(new { error = $"run {id} не найден" }));
-
-api.MapPost("/runs/{id}/cancel", async (string id, RunExecutor executor, IRunStore store) =>
+api.MapGet("/runs/{id}", async (HttpContext http, string id, IRunStore store) =>
 {
-    if (await store.GetAsync(id) is null)
+    // H3 (§13): чужой запуск не читаем (свой тенант + свой UserId либо админ) — 404, не раскрываем существование
+    if (await RunVisibleAsync(http, store, id, tenantId) is not { } state)
+        return Results.NotFound(new { error = $"run {id} не найден" });
+    return Results.Ok(RunResponse.From(state));
+});
+
+api.MapPost("/runs/{id}/cancel", async (HttpContext http, string id, RunExecutor executor, IRunStore store) =>
+{
+    if (await RunVisibleAsync(http, store, id, tenantId) is null)   // H3 (§13): чужой запуск не отменяем
         return Results.NotFound(new { error = $"run {id} не найден" });
     await executor.CancelAsync(id);
     return Results.Accepted($"/api/v1/runs/{id}", new { runId = id, action = "cancel" });
 });
 
-api.MapPost("/runs/{id}/resume", async (string id, RunExecutor executor, IRunStore store) =>
+api.MapPost("/runs/{id}/resume", async (HttpContext http, string id, RunExecutor executor, IRunStore store) =>
 {
-    if (await store.GetAsync(id) is null)
+    if (await RunVisibleAsync(http, store, id, tenantId) is null)   // H3 (§13): чужой запуск не возобновляем
         return Results.NotFound(new { error = $"run {id} не найден" });
     var state = await Task.Run(() => executor.ResumeAsync(id));
     return Results.Ok(RunResponse.From(state));
@@ -469,7 +542,6 @@ api.MapGet("/runs", async (
     page = Math.Max(1, page);
     pageSize = Math.Clamp(pageSize, 1, 200);
 
-    var all = await store.ListAsync(workflowId);
     RunStatus? statusFilter = null;
     if (status is not null)
     {
@@ -478,15 +550,20 @@ api.MapGet("/runs", async (
         statusFilter = parsed;
     }
 
-    var query = all.AsEnumerable();
-    if (statusFilter is not null)
-        query = query.Where(r => r.Status == statusFilter);
-    var total = query.Count();
-    IReadOnlyList<RunSummary> items = [.. query.OrderByDescending(r => r.StartedAt)
-        .Skip((page - 1) * pageSize).Take(pageSize)
-        .Select(RunSummary.From)];
+    // H3 (§13) + Follow-up B (M3): фильтры уходят в SQL (PageAsync) — свой тенант + свои запуски
+    // (админ — весь тенант); вместо ListAsync: полная выборка в память + N+1 загрузок состояний
+    string? tenantFilter = null;
+    string? userFilter = null;
+    if (RbacUser.From(http) is { } u)
+    {
+        tenantFilter = tenantId;
+        if (!IsAdmin(u))
+            userFilter = u.Id;
+    }
 
-    return Results.Ok(new { total, page, pageSize, items });
+    var result = await store.PageAsync((page - 1) * pageSize, pageSize, workflowId, statusFilter, tenantFilter, userFilter);
+    IReadOnlyList<RunSummary> items = [.. result.Items.Select(RunSummary.From)];
+    return Results.Ok(new { total = result.Total, page, pageSize, items });
 });
 
 // M6.0: превью выражений редактора (§2/§6): интерполяция {{ }} и полное поле ={{ }},
@@ -521,19 +598,19 @@ api.MapPost("/expressions/evaluate", (
 // M6.0 (§18-27): публичные вебхук-маршруты test/prod. Список маршрутов — из DSL-узлов
 // RCV.HttpWebhook (config.path); таблица webhook_routes — PG-схема (M1.3b).
 // M7: вебхуки остаются публичными (внешние триггеры) — auth-режим их не закрывает.
-api.MapGet("/webhooks", async (IWorkflowRepository repo) =>
+api.MapGet("/webhooks", async (IWorkflowRepository repo, WebhookRouteCache routesCache) =>
 {
-    var routes = await ListWebhookRoutesAsync(repo);
+    var routes = await ListWebhookRoutesAsync(repo, routesCache);
     return Results.Ok(routes);
 }).AllowAnonymous();
 
 api.MapMethods("/webhooks/{route}", [HttpMethods.Get, HttpMethods.Post, HttpMethods.Put, HttpMethods.Patch, HttpMethods.Delete],
-    async (string route, HttpContext http, IWorkflowRepository repo, RunExecutor executor, IRunStore store) =>
-    await ReceiveWebhookAsync(route, http, repo, executor, store, test: false)).AllowAnonymous();
+    async (string route, HttpContext http, IWorkflowRepository repo, RunExecutor executor, RunCompletionWaiter waiters, WebhookRouteCache routesCache) =>
+    await ReceiveWebhookAsync(route, http, repo, executor, waiters, routesCache, test: false)).AllowAnonymous();
 
 api.MapMethods("/webhooks/test/{route}", [HttpMethods.Get, HttpMethods.Post, HttpMethods.Put, HttpMethods.Patch, HttpMethods.Delete],
-    async (string route, HttpContext http, IWorkflowRepository repo, RunExecutor executor, IRunStore store) =>
-    await ReceiveWebhookAsync(route, http, repo, executor, store, test: true)).AllowAnonymous();
+    async (string route, HttpContext http, IWorkflowRepository repo, RunExecutor executor, RunCompletionWaiter waiters, WebhookRouteCache routesCache) =>
+    await ReceiveWebhookAsync(route, http, repo, executor, waiters, routesCache, test: true)).AllowAnonymous();
 
 // 15-17. Формы и согласования (§4.16, M2.4): динамические формы (single-use подписанные
 // токены) + карточки согласований (quorum) + внешние события WaitEvent.
@@ -681,9 +758,9 @@ api.MapPost("/approvals/{token}", async (
 }).AllowAnonymous();
 
 api.MapPost("/runs/{id}/events", async (
-    string id, JsonObject body, RunExecutor executor, IRunStore store) =>
+    HttpContext http, string id, JsonObject body, RunExecutor executor, IRunStore store) =>
 {
-    var state = await store.GetAsync(id);
+    var state = await RunVisibleAsync(http, store, id, tenantId);   // H3 (§13): чужой запуск не возобновляем событием
     if (state is null)
         return Results.NotFound(new { error = $"run {id} не найден" });
     if (state.Status != RunStatus.Paused || state.WaitingNode is null)
@@ -721,8 +798,10 @@ app.MapHub<AgentHub>(AgentHub.Route);   // DeviceAgent reverse-tunnel (§8, M4.2
 // M3.4 (§8): чаты — в сервисе FlowForge.ChatGateway; движок работает через
 // контракты SDK (HttpChatSessionStore/HttpChatNotifier). Внутренняя поверхность:
 app.MapGet("/internal/chat-triggers/{workflowId}/{nodeId}", async (
-    string workflowId, string nodeId, IWorkflowRepository repo) =>
+    HttpContext http, string workflowId, string nodeId, IWorkflowRepository repo) =>
 {
+    if (InternalGuard(http, internalSecret, authMode) is { } denied)   // H2 (§8): сервисный секрет
+        return denied;
     var definition = await repo.GetAsync(workflowId);
     return definition?.Nodes.FirstOrDefault(n => n.Id == nodeId && n.Type == "INT.ChatTrigger") is null
         ? Results.NotFound(new { error = $"чат {workflowId}/{nodeId} не найден" })
@@ -730,9 +809,11 @@ app.MapGet("/internal/chat-triggers/{workflowId}/{nodeId}", async (
 }).AllowAnonymous();
 
 app.MapPost("/internal/chat-runs", async (
-    JsonObject body, IWorkflowRepository repo, RunExecutor executor,
+    HttpContext http, JsonObject body, IWorkflowRepository repo, RunExecutor executor,
     FlowForge.Blocks.IChatSessionStore chats) =>
 {
+    if (InternalGuard(http, internalSecret, authMode) is { } denied)   // H2 (§8): сервисный секрет
+        return denied;
     var workflowId = body["workflowId"]?.ToString();
     var nodeId = body["nodeId"]?.ToString();
     var sessionId = body["sessionId"]?.ToString();
@@ -806,8 +887,55 @@ static IResult? RbacEditGuard(HttpContext http, RoleAccessStore roleAccess, Work
         : Results.Json(new { error = "RBAC_BLOCK_DENIED", deniedBlocks = denied }, statusCode: 403);
 }
 
+// Follow-up A (H2, §8): сервисный секрет /internal/* — ChatGateway шлёт X-Internal-Token.
+// null — пропустить (none/test без секрета: dev-паритет M0–M6).
+static IResult? InternalGuard(HttpContext http, string? secret, string authMode)
+{
+    if (string.IsNullOrWhiteSpace(secret))
+        return authMode == "keycloak"
+            ? Results.Json(new
+            {
+                error = "INTERNAL_SECRET_REQUIRED",
+                message = "Authentication:Mode=keycloak требует Authentication:InternalSharedSecret (сервисный токен ChatGateway→Gateway)",
+            }, statusCode: 503)
+            : null;
+    var provided = http.Request.Headers["X-Internal-Token"].FirstOrDefault();
+    if (string.IsNullOrWhiteSpace(provided) || !FixedTimeEquals(provided, secret))
+        return Results.Json(new
+        {
+            error = "INTERNAL_UNAUTHORIZED",
+            message = "требуется верный заголовок X-Internal-Token (Authentication:InternalSharedSecret)",
+        }, statusCode: 401);
+    return null;
+}
+
+static bool FixedTimeEquals(string a, string b)
+    => System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(
+        System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(a)),
+        System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(b)));
+
+// Follow-up A (H3, §13): видимость запуска — свой тенант + свои запуски; админ — весь тенант.
+static bool IsAdmin(RbacUser user)
+    => user.Roles.Contains("admin", StringComparer.OrdinalIgnoreCase);
+
+static bool CanSeeRun(RbacUser user, RunState state, string tenantId)
+    => state.TenantId == tenantId && (IsAdmin(user) || state.UserId == user.Id);
+
+static async Task<RunState?> RunVisibleAsync(HttpContext http, IRunStore store, string id, string tenantId)
+{
+    if (await store.GetAsync(id) is not { } state)
+        return null;
+    return RbacUser.From(http) is { } user && !CanSeeRun(user, state, tenantId) ? null : state;
+}
+
 // M6.0 (§18-27): маршруты вебхуков из DSL (RCV.HttpWebhook.config.path) — без отдельной таблицы.
-static async Task<IReadOnlyList<WebhookRouteDto>> ListWebhookRoutesAsync(IWorkflowRepository repo)
+// Follow-up B (M4): кеш WebhookRouteCache — TTL 5 c + явная инвалидация при сохранении сценариев
+// (раньше каждый вебхук и запрос списка перечитывали все сценарии и узлы из БД).
+static async Task<IReadOnlyList<WebhookRouteDto>> ListWebhookRoutesAsync(
+    IWorkflowRepository repo, WebhookRouteCache cache)
+    => await cache.GetOrLoadAsync(() => LoadWebhookRoutesAsync(repo));
+
+static async Task<IReadOnlyList<WebhookRouteDto>> LoadWebhookRoutesAsync(IWorkflowRepository repo)
 {
     var routes = new List<WebhookRouteDto>();
     foreach (var wf in await repo.ListAsync())
@@ -829,11 +957,13 @@ static async Task<IReadOnlyList<WebhookRouteDto>> ListWebhookRoutesAsync(IWorkfl
 }
 
 // M6.0: приём внешнего вебхука: {route} (prod) / test/{route} (§18-27: раздельные URL).
+// Follow-up B (M2): lastNode-режим ждёт терминальный статус событийно (RunCompletionWaiter),
+// не busy-pollит БД (раньше 100 мс × 300 итераций с store.GetAsync на каждой).
 static async Task<IResult> ReceiveWebhookAsync(
     string route, HttpContext http, IWorkflowRepository repo, RunExecutor executor,
-    IRunStore store, bool test)
+    RunCompletionWaiter waiters, WebhookRouteCache routesCache, bool test)
 {
-    var routes = await ListWebhookRoutesAsync(repo);
+    var routes = await ListWebhookRoutesAsync(repo, routesCache);
     var match = routes.FirstOrDefault(r => r.Route.Equals(route, StringComparison.OrdinalIgnoreCase));
     if (match is null)
         return Results.NotFound(new { error = $"вебхук-маршрут «{route}» не найден" });
@@ -868,38 +998,54 @@ static async Task<IResult> ReceiveWebhookAsync(
     };
 
     var runId = $"run-{Guid.NewGuid():N}"[..16];
-    _ = Task.Run(() => executor.ExecuteAsync(definition, new RunOptions(
-        RunId: runId,
-        Trigger: trigger,
-        InitialItems: parsedBody is JsonObject json
-            ? [new FlowForge.Blocks.Item(json)]
-            : [])));
+    var completion = waiters.Register(runId);   // M2: до старта — терминальный сейв не проскочит
+    _ = Task.Run(async () =>
+    {
+        try
+        {
+            await executor.ExecuteAsync(definition, new RunOptions(
+                RunId: runId,
+                Trigger: trigger,
+                InitialItems: parsedBody is JsonObject json
+                    ? [new FlowForge.Blocks.Item(json)]
+                    : []));
+        }
+        catch
+        {
+            // M1: статус фиксируется в RunState; события уйдут через BroadcastingRunStore
+        }
+    });
 
     if (match.ResponseMode == "onReceived")
-        return Results.Accepted($"/api/v1/runs/{runId}", new { runId, mode = match.ResponseMode, test });
-
-    // lastNode/responseNode: дождаться завершения и отдать сводку последнего выхода (§4.16)
-    for (var i = 0; i < 300; i++)   // ≤30 c
     {
-        var state = await store.GetAsync(runId);
-        if (state?.Status is RunStatus.Succeeded or RunStatus.Failed or RunStatus.Cancelled)
-        {
-            var last = state.NodeStates.Values
-                .Where(n => n.Outputs.Count > 0)
-                .OrderByDescending(n => n.FinishedAt)
-                .FirstOrDefault();
-            return Results.Ok(new
-            {
-                runId,
-                mode = match.ResponseMode,
-                test,
-                status = state.Status.ToString(),
-                output = last?.Outputs.Values.SelectMany(v => v).LastOrDefault()?.ToJsonString() ?? "{}",
-            });
-        }
-        await Task.Delay(100);
+        waiters.Remove(runId);   // ответ не ждёт завершения — регистрацию снимаем
+        return Results.Accepted($"/api/v1/runs/{runId}", new { runId, mode = match.ResponseMode, test });
     }
-    return Results.Accepted($"/api/v1/runs/{runId}", new { runId, mode = match.ResponseMode, test, note = "timeout: run ещё выполняется" });
+
+    // lastNode/responseNode (M2): событийное ожидание терминального статуса (≤30 с)
+    RunState terminal;
+    try
+    {
+        terminal = await completion.Task.WaitAsync(TimeSpan.FromSeconds(30));
+    }
+    catch (TimeoutException)
+    {
+        waiters.Remove(runId);
+        return Results.Accepted($"/api/v1/runs/{runId}", new { runId, mode = match.ResponseMode, test, note = "timeout: run ещё выполняется" });
+    }
+
+    var last = terminal.NodeStates.Values
+        .Where(n => n.Outputs.Count > 0)
+        .OrderByDescending(n => n.FinishedAt)
+        .FirstOrDefault();
+    return Results.Ok(new
+    {
+        runId,
+        mode = match.ResponseMode,
+        test,
+        status = terminal.Status.ToString(),
+        output = last?.Outputs.Values.SelectMany(v => v).LastOrDefault()?.ToJsonString() ?? "{}",
+    });
 }
 
 public sealed record ProjectDto(string? Id, string Name, string? Description);
@@ -930,6 +1076,11 @@ public sealed record RunSummary(
         s.NodeStates.Count,
         s.NodeStates.Values.Count(n => n.Status == NodeStatus.Succeeded),
         s.NodeStates.Values.Count(n => n.Status == NodeStatus.Failed));
+
+    public static RunSummary From(RunRow r) => new(   // Follow-up B (M3): из лёгкой строки страницы
+        r.RunId, r.WorkflowId, r.WorkflowName, r.Status.ToString(),
+        r.StartedAt, r.FinishedAt, r.Error,
+        r.NodesTotal, r.NodesSucceeded, r.NodesFailed);
 }
 public sealed record CredentialDto(
     string Kind, IReadOnlyDictionary<string, string> Fields);

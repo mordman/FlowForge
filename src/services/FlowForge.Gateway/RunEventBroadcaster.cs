@@ -38,7 +38,8 @@ public sealed class SignalRRunNotifier(IHubContext<RunsHub> hub) : IRunEventNoti
 /// </summary>
 public sealed class BroadcastingRunStore(
     DbContextOptions<FlowForgeDbContext> options,
-    IRunEventNotifier notifier) : IRunStore
+    IRunEventNotifier notifier,
+    RunCompletionWaiter waiter) : IRunStore
 {
     private readonly ConcurrentDictionary<string, int> _published = new(StringComparer.Ordinal);
 
@@ -46,6 +47,7 @@ public sealed class BroadcastingRunStore(
     {
         var inner = new DbRunStore(options);
         await inner.SaveAsync(state, ct);
+        waiter.TryComplete(state);   // Follow-up B (M2): событийное завершение ожиданий вебхука lastNode
         var already = _published.GetOrAdd(state.RunId, _ => 0);
         var fresh = state.Events.Skip(already).Take(state.Events.Count - already).ToList();
         if (fresh.Count > 0)
@@ -66,4 +68,8 @@ public sealed class BroadcastingRunStore(
 
     public Task<IReadOnlyList<RunState>> ListAsync(string? workflowId = null, CancellationToken ct = default)
         => new DbRunStore(options).ListAsync(workflowId, ct);
+
+    public Task<RunPage> PageAsync(int skip, int take, string? workflowId = null, RunStatus? status = null,
+        string? tenantId = null, string? userId = null, CancellationToken ct = default)
+        => new DbRunStore(options).PageAsync(skip, take, workflowId, status, tenantId, userId, ct);
 }

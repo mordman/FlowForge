@@ -226,4 +226,32 @@ public sealed class ClientApiTests
         Assert.False((bool)body["test"]!);
         Assert.NotNull(body["output"]);
     }
+
+    [Fact]
+    public async Task Webhook_route_cache_invalidated_on_workflow_save()
+    {
+        using var factory = CreateFactory();
+        using var client = factory.CreateClient();
+
+        // сценарий с вебхук-маршрутом cache-hook (onReceived)
+        var dsl = WorkflowDsl("wf-cache-hook",
+            ", { \"id\": \"hook\", \"type\": \"RCV.HttpWebhook\", \"version\": \"1.0.0\", " +
+            "\"config\": { \"path\": \"cache-hook\", \"responseMode\": \"onReceived\" } }",
+            "{ \"from\": \"start\", \"to\": \"hook\" }");
+        await PostAsync(client, "/api/v1/workflows", dsl);
+
+        var before = JsonNode.Parse(await client.GetStringAsync("/api/v1/webhooks"))!.AsArray();
+        Assert.True(before.Any(r => (string?)r!["route"]! == "cache-hook"), "маршрут cache-hook в списке");
+
+        // путь узла изменён — маршрут должен обновиться сразу, не дожидаясь TTL (M4: инвалидация при сохранении)
+        dsl["graph"]!["nodes"]!.AsArray()
+            .Single(n => (string?)n!["id"]! == "hook")!["config"]!["path"] = "cache-hook-2";
+        var put = await client.PutAsJsonAsync("/api/v1/workflows/wf-cache-hook", dsl);
+        Assert.True(put.IsSuccessStatusCode,
+            $"PUT: {(int)put.StatusCode} {await put.Content.ReadAsStringAsync()}");
+
+        var after = JsonNode.Parse(await client.GetStringAsync("/api/v1/webhooks"))!.AsArray();
+        Assert.False(after.Any(r => (string?)r!["route"]! == "cache-hook"), "старый маршрут исчез сразу (кеш инвалидирован)");
+        Assert.True(after.Any(r => (string?)r!["route"]! == "cache-hook-2"), "новый маршрут в списке");
+    }
 }
