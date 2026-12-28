@@ -3,6 +3,9 @@ using System.Text.Json;
 using FlowForge.Blocks;
 using FlowForge.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 
 namespace FlowForge.Gateway;
 
@@ -10,6 +13,8 @@ namespace FlowForge.Gateway;
 // Модель: RoleAccessPolicy на роль (persist в role_access, JSON), эффективные права пользователя —
 // объединение политик всех его ролей (union); неизвестная роль — closed world: всё запрещено.
 // Исполнение: GET /blocks (фильтр палитры), сохранение/импорт сценариев, запуск (§13 denial).
+// Follow-up D (M7+, ADR-0009): кеш политик между репликами — «pub/sub» через БД-эпоху
+// (RoleAccessStore.SyncIfChangedAsync + RoleAccessCacheInvalidator): сходимость ≤5 c.
 
 /// <summary>Политика доступа роли к блокам и операциям платформы (§13).</summary>
 public sealed record RoleAccessPolicy(
@@ -35,6 +40,8 @@ public sealed record RoleCapabilities(
 /// Хранилище политик ролей (таблица role_access) с in-memory кешем; инвалидация на записи.
 /// Паттерн DbCredentialHub: синглтон поверх DbContextOptions — короткие EF-операции.
 /// Деградация: старая БД без таблицы (до M7) → дефолты в памяти (StorageMode=fallback).
+/// Follow-up D (M7+, ADR-0009): SyncIfChangedAsync — сверка эпохи (MAX UpdatedAt в role_access):
+/// изменения от любой реплики сбрасывают кеш немедленно; TTL 30 c — страховка.
 /// </summary>
 public sealed class RoleAccessStore(DbContextOptions<FlowForgeDbContext> options, string tenantId)
 {
@@ -43,6 +50,7 @@ public sealed class RoleAccessStore(DbContextOptions<FlowForgeDbContext> options
     private readonly object _sync = new();
     private IReadOnlyList<RoleAccessPolicy>? _cache;
     private DateTimeOffset _cacheExpiresAt;   // Follow-up B (M5): TTL — расхождение реплик Gateway ≤30 c
+    private DateTime? _lastEpoch;   // Follow-up D (M7+): эпоха политик (MAX UpdatedAt) на момент загрузки кеша
 
     /// <summary>db | seed (дефолты без записей) | fallback (старая схема без role_access).</summary>
     public string StorageMode { get; private set; } = "db";
@@ -80,6 +88,43 @@ public sealed class RoleAccessStore(DbContextOptions<FlowForgeDbContext> options
             db.SaveChanges();
             _cache = null;
             return true;
+        }
+    }
+
+    /// <summary>Явная инвалидация кеша (админ-записи на этом узле; другие узлы — SyncIfChangedAsync).</summary>
+    public void Invalidate()
+    {
+        lock (_sync)
+        {
+            _cache = null;
+        }
+    }
+
+    /// <summary>
+    /// Follow-up D (M7+, §13, ADR-0009): сверка эпохи политик тенанта — MAX(UpdatedAt) в role_access.
+    /// Изменилась (любой писатель на любом узле, включая прямой SQL) → кеш этого узла сброшен
+    /// немедленно; TTL 30 c (follow-up B/M5) остаётся страховкой. true — кеш был сброшен.
+    /// </summary>
+    public async Task<bool> SyncIfChangedAsync(CancellationToken ct = default)
+    {
+        try
+        {
+            using var db = new FlowForgeDbContext(options);
+            var epoch = await db.RoleAccess.AsNoTracking()
+                .Where(r => r.TenantId == tenantId)
+                .MaxAsync(r => (DateTime?)r.UpdatedAt, ct);
+            if (epoch == _lastEpoch)
+                return false;
+            lock (_sync)
+            {
+                _cache = null;
+                _lastEpoch = epoch;
+            }
+            return true;
+        }
+        catch (Exception)
+        {
+            return false;   // старая схема без role_access — инвалидация по TTL
         }
     }
 
@@ -129,6 +174,7 @@ public sealed class RoleAccessStore(DbContextOptions<FlowForgeDbContext> options
                     _cache = [.. rows.Select(Decode)];
                     StorageMode = "db";
                 }
+                _lastEpoch = rows.Count == 0 ? null : rows.Max(r => r.UpdatedAt);   // follow-up D: база эпохи
             }
             catch (Exception)
             {
@@ -136,7 +182,7 @@ public sealed class RoleAccessStore(DbContextOptions<FlowForgeDbContext> options
                 StorageMode = "fallback";
             }
         }
-        _cacheExpiresAt = DateTimeOffset.UtcNow.AddSeconds(30);   // M5: TTL кеша политик (pub/sub-инвалидация — M7+)
+        _cacheExpiresAt = DateTimeOffset.UtcNow.AddSeconds(30);   // M5: TTL кеша (страховка; быстрый путь — SyncIfChangedAsync)
         return _cache;
     }
 
@@ -228,7 +274,7 @@ public sealed class RoleAccessStore(DbContextOptions<FlowForgeDbContext> options
         return dot <= 0 ? typeId : typeId[..dot];
     }
 
-    // ── дефолтные политики (сид) ───────────────────────────────────────────
+    // ── дефолтные политики (сид) ───────────────────────────────────────────────
 
     /// <summary>
     /// Дефолтные роли платформы (§13): admin — всё; developer — всё кроме управления ролями;
@@ -260,6 +306,52 @@ public sealed class RoleAccessStore(DbContextOptions<FlowForgeDbContext> options
             ["FLW"], [], [],
             CanEditWorkflows: false, CanRunWorkflows: false, CanManageCredentials: false, CanManageRoles: false),
     ];
+}
+
+/// <summary>
+/// Follow-up D (M7+, §13, ADR-0009): инвалидация кеша политик между репликами Gateway —
+/// «pub/sub» через БД-эпоху (MAX(UpdatedAt) в role_access): админ пишет политики через любой
+/// узел → все реплики замечают смену эпохи опросом (Rbac:PolicyCachePollSeconds, дефолт 5 c;
+/// 0 — выкл) и сбрасывают кеш; TTL 30 c (follow-up B/M5) остаётся страховкой.
+/// Полноценный брокер (LISTEN/NOTIFY, Redis pub/sub) — альтернативы в ADR-0009.
+/// </summary>
+public sealed class RoleAccessCacheInvalidator(
+    RoleAccessStore store,
+    IConfiguration config,
+    ILogger<RoleAccessCacheInvalidator> logger)
+    : BackgroundService
+{
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        var seconds = config.GetValue("Rbac:PolicyCachePollSeconds", 5);
+        if (seconds <= 0)
+            return;   // явный opt-out: остаётся только TTL 30 c
+        while (!stoppingToken.IsCancellationRequested)
+        {
+            try
+            {
+                if (await store.SyncIfChangedAsync(stoppingToken))
+                    logger.LogInformation(
+                        "FlowForge RBAC: кеш политик сброшен — эпоха изменена в БД (политики обновлены другим узлом)");
+            }
+            catch (OperationCanceledException)
+            {
+                break;
+            }
+            catch (Exception ex)
+            {
+                logger.LogWarning(ex, "FlowForge RBAC: опрос эпохи политик не удался (страховка — TTL 30 c)");
+            }
+            try
+            {
+                await Task.Delay(TimeSpan.FromSeconds(seconds), stoppingToken);
+            }
+            catch (OperationCanceledException)
+            {
+                break;
+            }
+        }
+    }
 }
 
 /// <summary>Пользователь запроса из claims (Keycloak sub/предпочтительный логин/роли; тест — X-Test-*).</summary>
@@ -319,7 +411,7 @@ public static class BlockGroupTitles
 /// <summary>Админ-эндпоинты M7: роли/доступы (§13) — потребляются Admin Panel (admin/).</summary>
 public static class RbacAdminEndpoints
 {
-    public static void Map(RouteGroupBuilder api, RoleAccessStore store, string authMode, IConfiguration config)
+    public static void Map(RouteGroupBuilder api, RoleAccessStore store, string authMode, IConfiguration config, DbFormTicketStore? forms = null)
     {
         var admin = api.MapGroup("/admin").WithTags("Admin M7 (§13)");
         if (authMode != "none")
@@ -397,6 +489,8 @@ public static class RbacAdminEndpoints
             hardwareMode = config["FlowForge:HardwareMode"] ?? "simulator",
             tenantId = config["FlowForge:TenantId"] ?? "default",
             cors = config["Cors:AllowedOrigins"],
+            rbacCachePollSeconds = config["Rbac:PolicyCachePollSeconds"],   // follow-up D (ADR-0009): опрос эпохи; дефолт 5 c
+            formsStorage = forms?.StorageMode,   // follow-up D (ADR-0009): form_tickets db | fallback (легаси-БД)
         }));
     }
 }
