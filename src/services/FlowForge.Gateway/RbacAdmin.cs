@@ -354,6 +354,16 @@ public static class RbacAdminEndpoints
                     error = "имя роли: строчные латиница/цифры/дефис, 2–32 символа (совпадает с именем роли Keycloak)",
                 });
 
+            // нормализация: пропущенные в JSON коллекции → пустые (не NRE)
+            policy = policy with
+            {
+                Role = role,
+                Description = policy.Description ?? "",
+                AllowedGroups = [.. (policy.AllowedGroups ?? []).Distinct(StringComparer.OrdinalIgnoreCase)],
+                AllowedBlocks = [.. (policy.AllowedBlocks ?? []).Distinct(StringComparer.OrdinalIgnoreCase)],
+                DeniedBlocks = [.. (policy.DeniedBlocks ?? []).Distinct(StringComparer.OrdinalIgnoreCase)],
+            };
+
             var unknown = policy.AllowedGroups
                 .Where(g => !BlockGroupTitles.IsKnown(g))
                 .ToList();
@@ -365,8 +375,7 @@ public static class RbacAdminEndpoints
                     validGroups = BlockGroupTitles.All.Select(g => g.Code),
                 });
 
-            s.Upsert(policy with { Role = role, AllowedGroups = [.. policy.AllowedGroups.Distinct(StringComparer.OrdinalIgnoreCase)] },
-                updatedBy: RbacUser.From(http)?.Login ?? "anonymous");
+            s.Upsert(policy, updatedBy: RbacUser.From(http)?.Login ?? "anonymous");
             return Results.Ok(new { role, saved = true });
         });
 
