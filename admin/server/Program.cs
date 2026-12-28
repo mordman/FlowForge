@@ -103,6 +103,11 @@ app.MapMethods("/admin/api/gateway/{**path}",
     ["GET", "POST", "PUT", "DELETE", "PATCH"], async (
     string path, HttpContext http, IHttpClientFactory factory) =>
 {
+    // {**path} может захватить абсолютный URI («https://…») — HttpRequestMessage с абсолютным
+    // RequestUri игнорирует BaseAddress и уйдёт на чужой хост вместе с Bearer-токеном (SSRF).
+    if (string.IsNullOrWhiteSpace(path) || Uri.TryCreate(path, UriKind.Absolute, out _))
+        return Results.BadRequest(new { error = "PATH_MUST_BE_RELATIVE" });
+
     using var client = factory.CreateClient();
     client.BaseAddress = new Uri(gatewayBase + "/api/v1/");
 
