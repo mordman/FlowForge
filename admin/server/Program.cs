@@ -78,7 +78,7 @@ app.MapGet("/admin/api/whoami", (HttpContext http) =>
         authenticated = true,
         mode,
         login = http.User.FindFirst("preferred_username")?.Value ?? id.Name,
-        roles = [.. http.User.FindAll("role").Select(c => c.Value).Distinct(StringComparer.OrdinalIgnoreCase)],
+        roles = http.User.FindAll("role").Select(c => c.Value).Distinct(StringComparer.OrdinalIgnoreCase).ToArray(),
     });
 });
 
@@ -87,7 +87,7 @@ app.MapGet("/admin/login", () =>
 {
     if (mode != "keycloak")
         return Results.Ok(new { note = "dev-режим: вход не требуется (AdminPanel:Mode=none)" });
-    return Results.Challenge("oidc", new AuthenticationProperties { RedirectUri = "/" });
+    return Results.Challenge(new AuthenticationProperties { RedirectUri = "/" }, ["oidc"]);
 });
 app.MapGet("/admin/logout", async (HttpContext http) =>
 {
@@ -123,7 +123,7 @@ app.MapMethods("/admin/api/gateway/{**path}",
         && !h.Key.StartsWith("Content-Length", StringComparison.OrdinalIgnoreCase)
         && !h.Key.StartsWith("Transfer-Encoding", StringComparison.OrdinalIgnoreCase)
         && !h.Key.StartsWith("Cookie", StringComparison.OrdinalIgnoreCase)))
-        request.Headers.TryAddWithoutValidation(header.Key, header.Value);
+        request.Headers.TryAddWithoutValidation(header.Key, (string?)header.Value);
 
     var accessToken = mode == "keycloak"
         ? await http.GetTokenAsync("access_token")
@@ -133,10 +133,10 @@ app.MapMethods("/admin/api/gateway/{**path}",
 
     using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead);
     var result = await response.Content.ReadAsByteArrayAsync();
+    http.Response.StatusCode = (int)response.StatusCode;   // Results.Stream не принимает statusCode
     return Results.Stream(
         new MemoryStream(result),
-        response.Content.Headers.ContentType?.ToString() ?? "application/json",
-        statusCode: (int)response.StatusCode);
+        response.Content.Headers.ContentType?.ToString() ?? "application/json");
 });
 
 // ── Keycloak Admin REST: пользователи и роли realm (опционально) ────────────

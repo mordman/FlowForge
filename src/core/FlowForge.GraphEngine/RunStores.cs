@@ -57,8 +57,8 @@ public sealed class InMemoryRunStore : IRunStore
             query = query.Where(r => r.TenantId == tenantId);
         if (userId is not null)
             query = query.Where(r => r.UserId == userId);
-        var ordered = [.. query.OrderByDescending(r => r.StartedAt)];
-        var items = [.. ordered.Skip(Math.Max(0, skip)).Take(Math.Max(0, take)).Select(ToRow)];
+        List<RunState> ordered = [.. query.OrderByDescending(r => r.StartedAt)];
+        List<RunRow> items = [.. ordered.Skip(Math.Max(0, skip)).Take(Math.Max(0, take)).Select(ToRow)];
         return Task.FromResult(new RunPage(ordered.Count, items));
     }
 
