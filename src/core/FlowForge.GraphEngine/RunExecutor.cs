@@ -108,6 +108,12 @@ public sealed class RunExecutor(
         foreach (var (nodeId, buffers) in state.Buffers)
             foreach (var buffer in buffers)
                 rc.AddBuffer(nodeId, buffer);
+        // B4-полный (аудит 2026-12-29): reconcile по журналу эффектов. Узел, застрявший
+        // в Running/Failed при крэше «после сайд-эффекта, до сохранения состояния», —
+        // не переисполняется: эффект уже завершён (outbox-запись журнала несёт payload
+        // результата), узел восстанавливается в Succeeded с выходами из записи.
+        if (services.GetService<IEffectJournal>() is { } journal)
+            await ReconcileInterruptedNodesAsync(rc, journal, ct);
         foreach (var nodeId in graph.Nodes.Keys.Where(id => state.Node(id).Status is NodeStatus.Running or NodeStatus.Failed))
             state.SetNode(nodeId, NodeRunState.PendingState(nodeId) with { Attempt = state.Node(nodeId).Attempt });
         rc.RebuildNodeOutputs();
@@ -118,6 +124,48 @@ public sealed class RunExecutor(
 
         await RunWavesAsync(rc, ct);
         return state;
+    }
+
+    /// <summary>B4-полный (аудит 2026-12-29): узлы с завершённым эффектом в журнале
+    /// не переисполняются при resume — выходы восстанавливаются из outbox-payload записи
+    /// (крэш между сайд-эффектом и сохранением RunState). Контейнеры/конструкты журналом
+    /// не покрываются (исполняются движком, а не конвейером) и не участвуют.</summary>
+    private async Task ReconcileInterruptedNodesAsync(RunContext rc, IEffectJournal journal, CancellationToken ct)
+    {
+        var interrupted = rc.Graph.Nodes.Keys
+            .Where(id => rc.State.Node(id).Status is NodeStatus.Running or NodeStatus.Failed)
+            .ToHashSet(StringComparer.Ordinal);
+        if (interrupted.Count == 0)
+            return;
+
+        var completed = (await journal.GetByRunAsync(rc.State.RunId, ct))
+            .Where(e => e.Status == "completed" && e.ResultJson is { Length: > 0 }
+                && interrupted.Contains(e.BlockId))
+            .GroupBy(e => e.BlockId, StringComparer.Ordinal)
+            .ToDictionary(g => g.Key, g => g
+                .OrderByDescending(e => e.CompletedAt ?? e.WrittenAt)
+                .First());
+
+        foreach (var (nodeId, effect) in completed)
+        {
+            var def = rc.Graph.Node(nodeId);
+            if (EngineConstructs.All.Contains(def.Type))
+                continue;   // контейнеры не проходят конвейер — записей быть не должно, страховка
+
+            var outputs = BlockResultJson.DeserializePorts(effect.ResultJson!);
+            var node = rc.State.Node(nodeId);
+            rc.State.SetNode(nodeId, node with
+            {
+                Status = NodeStatus.Succeeded,
+                Outputs = outputs,
+                Error = null,
+                FinishedAt = effect.CompletedAt ?? DateTimeOffset.UtcNow,
+            });
+            rc.State.Log("node.reconciled", nodeId,
+                $"эффект уже завершён (журнал {effect.Id[..Math.Min(8, effect.Id.Length)]}); повторное исполнение пропущено");
+            rc.PublishOutputs(nodeId, outputs);
+            DispatchOutputs(rc, def, outputs);   // буферы приёмников при крэше не сохранились
+        }
     }
 
     private async Task RunWavesAsync(RunContext rc, CancellationToken ct)
