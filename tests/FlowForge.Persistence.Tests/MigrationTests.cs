@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using FlowForge.Blocks;
 using FlowForge.Persistence;
@@ -68,6 +69,50 @@ public sealed class MigrationTests : IAsyncDisposable
         Assert.Empty(Regex.Matches(incremental, @"CREATE TABLE (?!IF NOT EXISTS)"));
         Assert.Empty(Regex.Matches(incremental, @"CREATE INDEX (?!IF NOT EXISTS)"));
         Assert.Equal(2, Regex.Matches(incremental, @"CREATE INDEX IF NOT EXISTS ""IX_form_tickets_").Count);
+    }
+
+    // ── B4-полный (аудит 2026-12-29): 003 — outbox-payload журнала эффектов ──────
+
+    [Fact]
+    public async Task Migration_003_pg_adds_effect_journal_resultjson()
+    {
+        var incremental = File.ReadAllText(Path.Combine(MigrationsDir, "003_effect_journal_result_pg.sql"));
+
+        // идемпотентная форма для PG; ничего, кроме колонки, не трогает
+        Assert.Contains("ALTER TABLE effect_journal ADD COLUMN IF NOT EXISTS \"ResultJson\" text;", incremental);
+        Assert.Empty(Regex.Matches(incremental, @"CREATE TABLE|CREATE INDEX|DROP |UPDATE |DELETE "));
+
+        // «прод до B4-полного»: колонки нет — журнал нефункционален под новой сборкой
+        // (EF пишет все маппинг-колонки, включая ResultJson) → 003 обязан применяться ДО обновления платформы
+        using (var db = CreateContext())
+            db.Database.ExecuteSqlRaw("ALTER TABLE effect_journal DROP COLUMN \"ResultJson\"");
+        var journal = new DbEffectJournal(Options);
+        await Assert.ThrowsAnyAsync<Exception>(() => journal.WriteIntentAsync(new EffectIntent(
+            "run-003", "n1", "NET.HttpRequest", "t1", "run-003:n1", "миграция 003")));
+
+        // SQLite-эквивалент 003 (ADD COLUMN IF NOT EXISTS — синтаксис PG; SQLite — ADD COLUMN)
+        using (var db = CreateContext())
+            db.Database.ExecuteSqlRaw("ALTER TABLE effect_journal ADD COLUMN \"ResultJson\" text");
+
+        // после инкремента: журнал пишется, outbox-payload — туда и обратно (roundtrip reconcile)
+        var intentId = await journal.WriteIntentAsync(new EffectIntent(
+            "run-003", "n1", "NET.HttpRequest", "t1", "run-003:n1", "миграция 003"));
+        var result = new BlockResult(
+            new Dictionary<string, List<Item>>
+            {
+                ["main"] = [new Item(new JsonObject { ["ok"] = true })],
+            },
+            BlockOutcome.Ok, "ext-1");
+        await journal.CompleteWithResultAsync(intentId, result.ExternalId, BlockResultJson.Serialize(result));
+
+        var records = await journal.GetByRunAsync("run-003");
+        var record = Assert.Single(records);
+        Assert.Equal("completed", record.Status);
+        Assert.Equal("n1", record.BlockId);
+        Assert.Equal("ext-1", record.ExternalId);
+        Assert.NotNull(record.ResultJson);
+        var restored = BlockResultJson.DeserializePorts(record.ResultJson!);
+        Assert.True((bool)restored["main"][0]["ok"]!);
     }
 
     // ── семантика: инкремент восстанавливает db-режим на «легаси»-схеме (ADR-0009) ───
