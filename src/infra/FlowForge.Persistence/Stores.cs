@@ -272,67 +272,13 @@ public sealed class DbIdempotencyStore(DbContextOptions<FlowForgeDbContext> opti
         }
     }
 
-    internal static string ToJson(BlockResult result)
-    {
-        var ports = new JsonObject();
-        foreach (var (port, items) in result.EffectivePorts)
-        {
-            ports[port] = new JsonArray([.. items.Select(item => new JsonObject
-            {
-                ["json"] = item.Json.DeepClone(),
-                ["binaryRefs"] = new JsonArray([.. item.BinaryRefs.Select(r => JsonValue.Create(r))]),
-                ["lineage"] = new JsonArray([.. item.Lineage.Select(l => new JsonObject
-                {
-                    ["blockId"] = l.BlockId, ["port"] = l.Port,
-                })]),
-            })]);
-        }
-
-        return new JsonObject
-        {
-            ["ports"] = ports,
-            ["outcome"] = result.Outcome.ToString(),
-            ["externalId"] = result.ExternalId,
-            ["errorCode"] = result.ErrorCode,
-        }.ToJsonString();
-    }
+    internal static string ToJson(BlockResult result) => BlockResultJson.Serialize(result);
 
     internal static BlockResult FromJson(string? json)
     {
         if (string.IsNullOrWhiteSpace(json))
             return new BlockResult();
-        var root = JsonNode.Parse(json)!.AsObject();
-        var ports = new Dictionary<string, List<Item>>(StringComparer.Ordinal);
-        foreach (var (port, items) in root["ports"]!.AsObject())
-        {
-            var list = new List<Item>();
-            foreach (var raw in items!.AsArray())
-            {
-                var obj = raw!.AsObject();
-                IReadOnlyList<string> refs = obj["binaryRefs"] is { } r
-                    ? [.. r.AsArray().Select(x => (string)x!)]
-                    : [];
-                IReadOnlyList<LineageEntry> lineage = obj["lineage"] is { } lin
-                    ? [.. lin.AsArray().Select(x => new LineageEntry(
-                        (string)x!.AsObject()["blockId"]!, (string)x.AsObject()["port"]!))]
-                    : [];
-                list.Add(new Item((JsonObject)obj["json"]!.DeepClone())
-                {
-                    BinaryRefs = refs,
-                    Lineage = lineage,
-                });
-            }
-
-            ports[port] = list;
-        }
-
-        return new BlockResult(
-            ports,
-            root["outcome"] is { } outcome
-                ? Enum.Parse<BlockOutcome>(outcome.GetValue<string>())
-                : BlockOutcome.Ok,
-            (string?)root["externalId"],
-            (string?)root["errorCode"]);
+        return BlockResultJson.Deserialize(json);
     }
 }
 
@@ -369,6 +315,37 @@ public sealed class DbEffectJournal(DbContextOptions<FlowForgeDbContext> options
             row.CompletedAt = DateTime.UtcNow;
             await db.SaveChangesAsync(ct);
         }
+    }
+
+    /// <summary>B4-полный (аудит 2026-12-29): outbox-payload результата в запись журнала.</summary>
+    public async Task CompleteWithResultAsync(
+        string intentId, string? externalId, string resultJson, CancellationToken ct = default)
+    {
+        await using var db = new FlowForgeDbContext(options);
+        var row = await db.EffectJournal.FindAsync([intentId], ct);
+        if (row is not null)
+        {
+            row.Status = "completed";
+            row.ExternalId = externalId;
+            row.ResultJson = resultJson;
+            row.CompletedAt = DateTime.UtcNow;
+            await db.SaveChangesAsync(ct);
+        }
+    }
+
+    /// <summary>B4-полный: чтение журнала по run'у — источник reconcile при resume.</summary>
+    public async Task<IReadOnlyList<EffectRecord>> GetByRunAsync(string runId, CancellationToken ct = default)
+    {
+        await using var db = new FlowForgeDbContext(options);
+        var rows = await db.EffectJournal.AsNoTracking()
+            .Where(e => e.RunId == runId)
+            .OrderBy(e => e.WrittenAt)
+            .ToListAsync(ct);
+        return [.. rows.Select(r => new EffectRecord(
+            r.Id, r.RunId, r.BlockId, r.BlockType, r.IdempotencyKey, r.Status,
+            r.ExternalId, r.ResultJson,
+            new DateTimeOffset(r.WrittenAt, TimeSpan.Zero),
+            r.CompletedAt is { } completed ? new DateTimeOffset(completed, TimeSpan.Zero) : null))];
     }
 
     public async Task FailAsync(string intentId, string errorCode, CancellationToken ct = default)
