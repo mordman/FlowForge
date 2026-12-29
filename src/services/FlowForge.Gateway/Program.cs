@@ -239,7 +239,7 @@ api.MapGet("/blocks", (HttpContext http, BlockRegistry registry, RoleAccessStore
     var blocks = registry.List();
     if (RbacUser.From(http) is not { } user)
         return Results.Ok(blocks);
-    var visible = [.. blocks.Where(b => roleAccess.IsBlockAllowed(b.TypeId, user.Roles))];
+    var visible = blocks.Where(b => roleAccess.IsBlockAllowed(b.TypeId, user.Roles)).ToList();
     return Results.Ok(visible);
 });
 api.MapGet("/health", () => Results.Ok(new { status = "ok", stage = "M5" })).AllowAnonymous();
