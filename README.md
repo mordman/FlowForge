@@ -13,7 +13,7 @@
 | **Архитектура**   | 13 логических сервисов (co-host Gateway на M1+), Clean Architecture + SOLID, конвейер блока из 10 middleware (§12)            |
 | **Реестр блоков** | [registry/block-catalog.json](registry/block-catalog.json): **202 блока / 20 групп — все реализованы (L2)** + CUSTOM-пример   |
 | **DSL Сценария**  | [schemas/workflow-dsl.schema.json](schemas/workflow-dsl.schema.json) (JSON Schema draft 2020-12) + [примеры](schemas/examples/) |
-| **Тесты**         | 12 тест-проектов, **472 теста** (Release-прогон), CI: build + tests + валидация артефактов                                    |
+| **Тесты**         | 13 тест-проектов, **525 тестов** (Release-прогон, PR #57–#59), CI: build + tests + валидация артефактов                                    |
 | **Спецификация**  | [prompts/](prompts/): v3.1 (база) → v3.2 (+ раздел «20. Skills и Tools»)                                                      |
 
 ## Технологический стек
@@ -36,7 +36,7 @@
 | PostgreSQL / RabbitMQ / Redis | 16 / 4 / 7 | dev-стенд инфраструктуры ([deploy/docker-compose.yml](deploy/docker-compose.yml)) |
 | otel-collector / Prometheus / Grafana | 0.116 / 3.1 / 11.5 | стек наблюдаемости as code ([infra/observability](infra/observability/)) |
 | k6 | — | нагрузочный профиль ([load/](load/)) |
-| xunit + Microsoft.AspNetCore.Mvc.Testing | 2.9 / 10.0.16 | 472 теста: юнит, интеграционные (WebApplicationFactory), архитектурные |
+| xunit + Microsoft.AspNetCore.Mvc.Testing | 2.9 / 10.0.16 | 525 тестов: юнит, интеграционные (WebApplicationFactory), архитектурные |
 | python + jsonschema | 3.12+ | CI-валидация DSL/реестра ([scripts/validate_artifacts.py](scripts/validate_artifacts.py)) |
 
 Лицензии сторонних библиотек обоснованы в [ADR](docs/adr/) (§15). Известные ограничения — [ниже](#известные-ограничения).
@@ -126,14 +126,14 @@ schemas/               Workflow DSL 1.0 + примеры сценариев (в�
 client/               DevExtreme SPA-клиент (§6, ADR-0007): исходники + собранный dist (/app)
 src/clients/          Клиенты M6.2: FlowForge.ClientCore (net10.0) + FlowForge.Maui (Win/Android/iOS/macOS)
 registry/              Каталог 202 блоков (20 групп, L2) + маркет блоков
-src/                   FlowForge.sln (35 проектов):
+src/                   FlowForge.sln (37 проектов):
   services/            13 сервисов; Gateway — co-host REST/SignalR/шедулер
   core/                GraphEngine (DAG, RunExecutor), Expressions (Jint)
   blocks/              Blocks.Std — 202 стандартных блока
   sdk/                 Blocks.Abstractions + Blocks.Sdk (конвейер §12)
   infra/               Persistence (EF Core), Storage, Credentials
   shared/              Contracts (RunState, MessageHeaders)
-tests/                 12 тест-проектов (472 теста)
+tests/                 13 тест-проектов (525 тестов)
 examples/InnValidator/ Сторонний блок-расширение (CUSTOM.*) поверх Block SDK
 deploy/                docker-compose dev-стенда: PG / RabbitMQ / Redis
 infra/observability/   OTel collector + Prometheus + Grafana as code
@@ -149,7 +149,7 @@ Gateway по умолчанию работает на SQLite.
 
 ```bash
 dotnet build src/FlowForge.sln
-dotnet test src/FlowForge.sln                       # 472 теста
+dotnet test src/FlowForge.sln                       # 525 тестов
 dotnet run --project src/services/FlowForge.Gateway # http://localhost:5000
 ```
 

@@ -1,6 +1,6 @@
 # M7 — Аутентификация, RBAC §13 и панель управления (отчёт этапа)
 
-> Отчёт этапа M7 и плана исправлений по его итогам. История поставки — PR #48–#57.
+> Отчёт этапа M7 и плана исправлений по его итогам. История поставки — PR #48–#59.
 > Ревью-документы этапа: `code-review-2026-12-28.md`, `security-fixes-2026-12-28.md`,
 > `perf-fixes-2026-12-28.md`, `followups-2026-12-28.md`, `db15-migrations-2026-12-29.md` —
 > этот README связывает их в целое.
@@ -30,6 +30,7 @@
 | Follow-up C (доставка панели + стенд) | C2 React-клиент панели; Keycloak в compose + realm-экспорт; ADR-0008; admin/README.md; отчёт этапа; CI admin/client; FormsSecret fail-fast; realm-роли пользователей в KeycloakAdminClient | #55 | ✅ в main |
 | **Follow-up D (очередь «Осталось»)** | формы в БД (form_tickets, M6); pub/sub-инвалидация кеша политик через БД-эпоху (M7+) | **#56** | ✅ |
 | DB-15 (§4.14) | миграционные SQL-скрипты для существующих прод-БД (EnsureCreated новых таблиц не добавляет) | **#57** | ✅ |
+| Дрейф client/dist (PR #56) | закоммиченный бандл не содержал signalr.ts — поставка пересобрана | **#59** | ✅ |
 | Осталось (вне M7) | независимый аудит (пункт 7 плана — отложен) | — | 📋 follow-up |
 
 ## Follow-up D — что в PR #56 (ADR-0009)
@@ -93,7 +94,7 @@
 - [x] Панель: вход OIDC, матрица ролей редактируется и сохраняется через Gateway-API, пользователи Keycloak управляются ролями (проверяется на M7-стенде: `docker compose --profile security up`, admin/dev-only)
 - [x] Keycloak-стенд воспроизводим из репо (realm-экспорт, compose-профиль `security`)
 - [x] ADR-0008 написан и соответствует коду; admin/README.md — запуск и конфигурация
-- [x] CI: admin/server собирается (джоба `dotnet`), admin/client — typecheck+тесты+сборка (джоба `admin-client`)
+- [x] Сборка admin/server (dotnet) и admin/client (typecheck+тесты+сборка) верифицированы **локально** (PR #58/#59): Actions на репо не выполняются (check-runs пусты у всех PR #48–#59) — полный прогон «как-CI»: dotnet 525/525, артефакты/promtool/tsc/vitest/vite — зелёные (MAUI — windows-only, Playwright e2e — вне песочницы)
 - [x] FormsSecret: Production без секрета не стартует (fail-fast), dev-стенд без изменений
 - [x] Формы/согласования persist в БД: form_tickets + DbFormTicketStore (PR #56, ADR-0009) — рестарт Gateway не теряет открытые карточки; легаси-БД — in-memory fallback
 - [x] Pub/sub-инвалидация кеша политик между репликами: БД-эпоха MAX(UpdatedAt) + опрос 5 c (PR #56, ADR-0009); TTL 30 c — страховка
@@ -112,6 +113,7 @@
 - **`/runs` и чтения** — свой тенант + свои запуски (админ — весь тенант), «владельца»
   у сценария в модели нет — тенант-шеринг задокументирован в security-fixes (PR #53).
 - **Панель не пишет `role_access` напрямую** — только через Gateway (ADR-0008, инвариант).
+- **Actions на репо не выполняются**: check-runs пусты у всех PR #48–#59 — код верифицируется локальными прогонами, эквивалентными джобам build.yml (PR #58: dotnet build/test 525/525 + admin/server; PR #59: клиентские tsc/vitest/vite + дрейф dist; промтол и валидатор артефактов — зелёные). MAUI (net10.0-windows) не воспроизводим на Linux; Playwright e2e — требует браузер+стенд.
 - **Миграционные SQL-скрипты для существующих прод-БД** (EnsureCreated новых таблиц не
   добавляет) — поставлены (DB-15, §4.14): `Migrations/002_m7_rbac_forms_pg.sql` —
   идемпотентный DDL role_access/form_tickets; применение и конвенция —
