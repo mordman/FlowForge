@@ -3,13 +3,15 @@
 > **EN:** FlowForge is an enterprise-grade visual automation platform (an n8n functional analogue
 > for on-prem enterprise): a node canvas, triggers, expressions, 202 blocks in 20 groups,
 > LLM/hardware support — plus SSIS-level reliability (checkpoints, compensations, environments,
-> execution catalog). Delivered through **M5**: all 202 catalog blocks at L2, hardening
-> (observability, security, HA saga), load smoke tests and documentation.
+> execution catalog). Delivered through **M7**: M5 — all 202 catalog blocks at L2 + hardening
+> (observability, security, HA saga, load); M6 — клиенты (DevExtreme SPA `/app`, MAUI);
+> M7 — аутентификация Keycloak, блочный RBAC §13, панель управления.
 > RU — рабочий язык проекта. Лицензия проекта — **Apache-2.0**.
 
 |                   |                                                                                                                              |
 | ----------------- | ---------------------------------------------------------------------------------------------------------------------------- |
 | **Терминология**  | Node → **Блок**, Workflow → **Сценарий**, Execution → **Запуск (Run)**                                                        |
+| **Безопасность (M7)** | Keycloak JWT Bearer (режимы `none`/`keycloak`/`test`), блочный RBAC §13 (таблица `role_access`, закрытый мир, deny-приоритет), панель управления `admin/` ([ADR-0008](docs/adr/ADR-0008-adminpanel-keycloak-rbac.md)), Keycloak-стенд (compose `--profile security`) |
 | **Архитектура**   | 13 логических сервисов (co-host Gateway на M1+), Clean Architecture + SOLID, конвейер блока из 10 middleware (§12)            |
 | **Реестр блоков** | [registry/block-catalog.json](registry/block-catalog.json): **202 блока / 20 групп — все реализованы (L2)** + CUSTOM-пример   |
 | **DSL Сценария**  | [schemas/workflow-dsl.schema.json](schemas/workflow-dsl.schema.json) (JSON Schema draft 2020-12) + [примеры](schemas/examples/) |
@@ -25,7 +27,7 @@
 | Scalar.AspNetCore | 3.6.0 (MIT) | интерактивная документация API: **`/scalar`** ([ADR-0006](docs/adr/ADR-0006-scalar-api-reference.md)) |
 | EF Core + Npgsql / Sqlite | 10.0.16 / 10.0.4 | durable-персистентность: runs, checkpoints, workflows, креды, аудит (PostgreSQL — прод, SQLite — dev по умолчанию) |
 | OpenTelemetry | 1.22 | трейсы и метрики блоков/хоста → OTLP → collector → Prometheus/Grafana (§11) |
-| Jint | 4.18.2 (BSD-2) | движок выражений `{{ … }}` в песочнике с лимитами CPU/RAM/рекурсии ([ADR-0003](docs/adr/ADR-0003-expression-engine.md)) |
+| Jint | 4.18.2 (BSD-2) | движок выражений `{{ … }}` в песочнице с лимитами CPU/RAM/рекурсии ([ADR-0003](docs/adr/ADR-0003-expression-engine.md)) |
 | Polly | 8.5 | retry / circuit breaker / throttle / bulkhead в конвейере (§12-8) |
 | Cronos | 0.13 (MIT) | cron-расписания шедулера TIM-01 (misfire/overlap) |
 | Roslyn (CodeAnalysis.CSharp.Scripting) | 4.14 | SCR.CSharp — скриптовые блоки |
@@ -120,10 +122,11 @@ pause/resume/cancel, ветвление по портам, контейнеры 
 
 ```text
 prompts/               ТЗ-промпты: v3.1, v3.2-дополнение, changelog
-docs/m0..m5/           Архитектура и отчёты этапов; docs/adr/ — ADR-0001..0006
+docs/m0..m7/           Архитектура и отчёты этапов; docs/adr/ — ADR-0001..0009
 docs/architecture/     Сквозной call-flow (цветные Mermaid-диаграммы)
 schemas/               Workflow DSL 1.0 + примеры сценариев (валидируются в CI)
 client/               DevExtreme SPA-клиент (§6, ADR-0007): исходники + собранный dist (/app)
+admin/                Панель управления M7 (ADR-0008): admin/server (OIDC+прокси+Keycloak Admin REST) + admin/client (React 19, dist коммитится)
 src/clients/          Клиенты M6.2: FlowForge.ClientCore (net10.0) + FlowForge.Maui (Win/Android/iOS/macOS)
 registry/              Каталог 202 блоков (20 групп, L2) + маркет блоков
 src/                   FlowForge.sln (37 проектов):
@@ -135,7 +138,7 @@ src/                   FlowForge.sln (37 проектов):
   shared/              Contracts (RunState, MessageHeaders)
 tests/                 13 тест-проектов (525 тестов)
 examples/InnValidator/ Сторонний блок-расширение (CUSTOM.*) поверх Block SDK
-deploy/                docker-compose dev-стенда: PG / RabbitMQ / Redis
+deploy/                docker-compose dev-стенда: PG / RabbitMQ / Redis + Keycloak (профиль security)
 infra/observability/   OTel collector + Prometheus + Grafana as code
 load/                  k6-профиль нагрузки + smoke
 scripts/               Валидация артефактов (python + jsonschema)
@@ -148,7 +151,7 @@ scripts/               Валидация артефактов (python + jsonsch
 Gateway по умолчанию работает на SQLite.
 
 ```bash
-dotnet build src/FlowForge.sln
+dotnet build src/FlowForge.sl
 dotnet test src/FlowForge.sln                       # 525 тестов
 dotnet run --project src/services/FlowForge.Gateway # http://localhost:5000
 ```
@@ -161,6 +164,7 @@ dotnet run --project src/services/FlowForge.Gateway # http://localhost:5000
 | `http://localhost:5000/scalar` | **Scalar UI** — интерактивная документация API (try-it-out) |
 | `http://localhost:5000/openapi/v1.json` | OpenAPI-документ (§18-10) |
 | `http://localhost:5000/api/v1/blocks` | каталог блоков runtime |
+| `http://localhost:5100` | **панель управления M7** (матрица ролей, пользователи Keycloak — [admin/README.md](admin/README.md), ADR-0008) |
 | `http://localhost:5000/healthz` | health-check |
 
 Инфраструктура и наблюдаемость (Docker):
@@ -193,6 +197,7 @@ curl -X POST http://localhost:5000/api/v1/runs ^
 | Запуски | `POST /runs` (202 + runId) · `GET /runs/{id}` · `POST /runs/{id}/cancel` · `POST /runs/{id}/resume` · `POST /runs/{id}/events` |
 | Формы/согласования | `GET/POST /forms/{wf}/{node}` · `GET/POST /approvals/{token}` |
 | Креды (write-only §7) | `PUT /credentials/{id}` · `GET /credentials` (только метаданные) |
+| RBAC-админ (M7) | `GET/PUT/DELETE /admin/roles/*` · `GET /admin/settings` · `GET /auth/whoami` (гварды роли admin) |
 | Git-sync / шаблоны | `POST /sync/export` · `POST /sync/import` · `GET /templates` · `POST /templates/{id}/instantiate` |
 | SignalR | `/hubs/runs` (события run.*/block.*) · `/hubs/agents` (DeviceAgent) |
 
@@ -208,9 +213,19 @@ curl -X POST http://localhost:5000/api/v1/runs ^
 | **M3** | LLM 16 L2, MCP-клиент, RAG, STT/TTS                                                                                                             | **готово** |
 | **M4** | HW 10 L2, DeviceAgent, Python-sandbox, внешние пакеты                                                                                           | **готово** |
 | **M5** | Все 202 L2, hardening (наблюдаемость/безопасность/сага), нагрузка smoke+k6, документация, финальный аудит §18 ([docs/m5](docs/m5/README.md))     | **готово** |
+| **M6** | Клиенты: DevExtreme SPA `/app` (канвас, палитра, запуски, креды — ADR-0007), ClientCore + MAUI M6.2, формы/согласования persist в БД (`form_tickets`, ADR-0009) | **готово** |
+| **M7** | Аутентификация Keycloak JWT, блочный RBAC §13, панель управления `admin/` (ADR-0008), Keycloak-стенд, миграции прод-БД (DB-15) — [docs/m7](docs/m7/README.md) | **готово** |
 
 ## Известные ограничения
 
+- **Co-host Gateway (M1+)**: интеграционные блоки, зависящие от `ctx.Db`/`ctx.Http` (DB.*, NET.*,
+  SCR.Python, LLM.* и др.), в единственном прод-хосте работают через заглушки
+  (`ThrowingDbFactory`/`ThrowingHttpFactory`) — вынос в Workers-хост обязателен для прод-интеграций.
+- **Независимый аудит 2026-12-29** (пункт 7 плана M7): [docs/m7/audit-independent-2026-12-29.md](docs/m7/audit-independent-2026-12-29.md) —
+  11/11 исправлений ревью подтверждены; новые находки (4 критических, приоритет — авторизация
+  `/admin/api/*` панели, SSRF `//`-обход, AgentHub, DSL round-trip) — дорожная карта в документе.
+- **Actions на репо не выполнялись** у PR #48–#59 (check-runs пусты) — верификация локальными
+  прогонами, эквивалентными джобам build.yml (см. [docs/m7](docs/m7/README.md)).
 - **ImageSharp 3.1.x**: TIFF/ICC-advisories исправлены только в 3.2.0, которая вводит
   MSBuild-enforcement коммерческой лицензии SixLabors (Release-сборка требует ключ).
   Апгрейд — отдельное лицензионное решение (§15); DOC-блоки работают с доверенными изображениями.
