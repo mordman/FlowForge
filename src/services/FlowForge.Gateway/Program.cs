@@ -141,6 +141,10 @@ builder.Services.AddFlowForgeStorage(new StorageOptions   // IFileStorage для
         ?? Path.Combine(Path.GetTempPath(), "flowforge-storage"),
 });
 builder.Services.AddBlockRegistry();
+// S6 (аудит 2026-12-29): реальная JSON-Schema валидация конфига узла против схемы блока —
+// вместо dev-фолбэка AlwaysValidValidator из AddBlockPipeline (TryAdd перекрывается Replace)
+builder.Services.Replace(ServiceDescriptor.Singleton<FlowForge.Blocks.IBlockInputValidator>(
+    sp => new BlockConfigSchemaValidator(sp.GetRequiredService<BlockRegistry>())));
 builder.Services.AddSingleton(new ExpressionEngine());   // M6: превью выражений в редакторе (§2, §6)
 builder.Services.AddFlowForgeOrchestrator();  // RunExecutor + TryAdd-порты
 
@@ -249,6 +253,23 @@ using (var scope = app.Services.CreateScope())
     RoleAccessStore.SeedDefaults(db);   // M7 (§13): сид политик ролей при пустой role_access
 }
 
+// (аудит low, recheck 2026-12-29): ForwardedHeaders — за балансировщиком X-Forwarded-For/-Proto
+// иначе игнорируются (RemoteIpAddress = адрес прокси, scheme = внутренний http). Опционально:
+// включается конфигом ForwardedHeaders:Enabled=true (dev-паритет по умолчанию не меняется);
+// KnownProxies/Networks очищаются — доверяем любому прокси (оператор сам включил режим).
+if (config["ForwardedHeaders:Enabled"] == "true")
+{
+    // .NET 10: ForwardedHeadersOptions переехала в Microsoft.AspNetCore.Builder,
+    // а enum ForwardedHeaders остался в Microsoft.AspNetCore.HttpOverrides
+    var forwarded = new Microsoft.AspNetCore.Builder.ForwardedHeadersOptions
+    {
+        ForwardedHeaders = Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedFor
+            | Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedProto,
+    };
+    forwarded.KnownNetworks.Clear();   // иначе дефолт «доверять только loopback»
+    forwarded.KnownProxies.Clear();    // игнорирует заголовки реального балансировщика
+    app.UseForwardedHeaders(forwarded);
+}
 app.UseCors();
 if (authMode != "none")
 {
@@ -462,7 +483,8 @@ api.MapPost("/sync/import", async (HttpContext http, IWorkflowRepository repo, B
 api.MapGet("/templates", () => Results.Ok(LoadTemplates().Select(t => new
 {
     t.Id, t.Title, t.Description,
-    nodes = t.Dsl["graph"]!["nodes"]!.AsArray().Count,
+    // (аудит low): null-forgiving на graph/nodes падал NRE на кривом шаблоне — безопасный подсчёт
+    nodes = t.Dsl["graph"]?["nodes"]?.AsArray()?.Count ?? 0,
 })));
 
 api.MapPost("/templates/{id}/instantiate", async (
@@ -548,13 +570,17 @@ api.MapPost("/runs", async (HttpContext http, RunRequestDto dto, RunExecutor exe
 
     var runId = $"run-{Guid.NewGuid():N}"[..16];
     var userId = user?.Id ?? dto.UserId ?? "";   // M7: claims приоритетнее body (не подделать)
+    // (аудит low, recheck 2026-12-29): TenantId из body спуфится даже в keycloak-режиме — запись
+    // уходит в чужой тенант, а чтения H3-фильтруются по СЕРВЕРНОМУ FlowForge:TenantId (запуск
+    // навсегда невидим, ресурсы тратятся). Тенант запуска всегда — конфиг хоста.
+    var effectiveTenantId = tenantId;
     _ = Task.Run(async () =>
     {
         try
         {
             await executor.ExecuteAsync(definition, new RunOptions(
                 RunId: runId,
-                TenantId: dto.TenantId ?? "default",
+                TenantId: effectiveTenantId,
                 UserId: userId,
                 Params: dto.Params,
                 Environment: dto.Environment ?? activeEnvironment));
@@ -571,7 +597,7 @@ api.MapPost("/runs", async (HttpContext http, RunRequestDto dto, RunExecutor exe
                     WorkflowId = definition.Id,
                     WorkflowVersion = definition.Version,
                     WorkflowName = definition.Metadata.Name,
-                    TenantId = dto.TenantId ?? "default",
+                    TenantId = effectiveTenantId,
                     UserId = userId,
                     Status = RunStatus.Failed,
                     Error = $"запуск не начат: {ex.Message}",
@@ -949,7 +975,7 @@ app.MapPost("/internal/chat-runs", async (
         try
         {
             await executor.ExecuteAsync(definition, new RunOptions(
-                RunId: runId, Trigger: trigger));
+                RunId: runId, TenantId: tenantId, Trigger: trigger));   // (аудит low): тенант — конфиг хоста, иначе чат-раны невидимы при FlowForge:TenantId≠default
         }
         catch
         {
