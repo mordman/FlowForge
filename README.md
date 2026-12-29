@@ -48,6 +48,8 @@
 Цветовая схема: 🔵 клиенты · 🟠 Gateway · 🟢 ядро · 🟣 блоки/внешние системы · 🩵 персистентность · 🟡 наблюдаемость.
 Детальная версия (sequence жизненного цикла Run, таблица middleware, ссылки в код):
 **[docs/architecture/call-flow.md](docs/architecture/call-flow.md)**.
+Полное описание архитектуры, архитектурных/проектных паттернов и принципов:
+**[docs/architecture/architecture-and-patterns.md](docs/architecture/architecture-and-patterns.md)**.
 
 ```mermaid
 flowchart TB
@@ -123,7 +125,7 @@ pause/resume/cancel, ветвление по портам, контейнеры 
 ```text
 prompts/               ТЗ-промпты: v3.1, v3.2-дополнение, changelog
 docs/m0..m7/           Архитектура и отчёты этапов; docs/adr/ — ADR-0001..0009
-docs/architecture/     Сквозной call-flow (цветные Mermaid-диаграммы)
+docs/architecture/     Сквозной call-flow + архитектура/паттерны/принципы (Mermaid)
 schemas/               Workflow DSL 1.0 + примеры сценариев (валидируются в CI)
 client/               DevExtreme SPA-клиент (§6, ADR-0007): исходники + собранный dist (/app)
 admin/                Панель управления M7 (ADR-0008): admin/server (OIDC+прокси+Keycloak Admin REST) + admin/client (React 19, dist коммитится)
@@ -151,7 +153,7 @@ scripts/               Валидация артефактов (python + jsonsch
 Gateway по умолчанию работает на SQLite.
 
 ```bash
-dotnet build src/FlowForge.sl
+dotnet build src/FlowForge.sln
 dotnet test src/FlowForge.sln                       # 525 тестов
 dotnet run --project src/services/FlowForge.Gateway # http://localhost:5000
 ```
@@ -225,7 +227,9 @@ curl -X POST http://localhost:5000/api/v1/runs ^
 - **Независимый аудит 2026-12-29** (пункт 7 плана M7): [отчёт](docs/m7/audit-independent-2026-12-29.md) —
   11/11 исправлений ревью подтверждены; находки аудита (4 критических, 11 высоких, 16 средних)
   **исправлены 2026-12-29** — состав и трассировка: [docs/m7/fixes-2026-12-29.md](docs/m7/fixes-2026-12-29.md);
-  отложенное (durable-reconcile EffectJournal, JSON-Schema входов, OIDC-refresh и др.) — в issues.
+  после фиксов — [повторная проверка](docs/m7/recheck-2026-12-29.md): исправления подтверждены
+  27/27, новых критичных/высоких находок нет; отложенное (durable-reconcile EffectJournal,
+  JSON-Schema входов, OIDC-refresh и др.) — в issues.
 - **Actions на репо не выполнялись** у PR #48–#59 (check-runs пусты) — верификация локальными
   прогонами, эквивалентными джобам build.yml (см. [docs/m7](docs/m7/README.md)).
 - **ImageSharp 3.1.x**: TIFF/ICC-advisories исправлены только в 3.2.0, которая вводит
