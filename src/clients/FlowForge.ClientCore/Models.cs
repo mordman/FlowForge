@@ -33,6 +33,13 @@ public sealed class WorkflowDsl
     [JsonPropertyName("metadata")] public WorkflowMetadata Metadata { get; set; } = new();
     [JsonPropertyName("graph")] public WorkflowGraph Graph { get; set; } = new();
     [JsonPropertyName("layout")] public WorkflowLayout? Layout { get; set; }
+
+    // B11 (аудит 2026-12-29): корневые секции DSL — raw-JSON-сквозной перенос редактором
+    [JsonPropertyName("params")] public JsonElement? Params { get; set; }
+    [JsonPropertyName("vars")] public JsonElement? Vars { get; set; }
+    [JsonPropertyName("settings")] public JsonElement? Settings { get; set; }
+    [JsonPropertyName("environments")] public JsonElement? Environments { get; set; }
+    [JsonPropertyName("eventHandlers")] public JsonElement? EventHandlers { get; set; }
 }
 
 public sealed class WorkflowMetadata
@@ -47,6 +54,9 @@ public sealed class WorkflowGraph
 {
     [JsonPropertyName("nodes")] public List<DslNode> Nodes { get; set; } = [];
     [JsonPropertyName("edges")] public List<DslEdge> Edges { get; set; } = [];
+
+    // B11: группы исполнения §5.2 — raw-JSON-сквозной перенос
+    [JsonPropertyName("groups")] public JsonElement? Groups { get; set; }
 }
 
 public sealed class WorkflowLayout
@@ -71,6 +81,10 @@ public sealed class DslNode
     [JsonPropertyName("checkpoint")] public bool? Checkpoint { get; set; }
     [JsonPropertyName("idempotencyKey")] public string? IdempotencyKey { get; set; }
     [JsonPropertyName("group")] public string? Group { get; set; }
+    [JsonPropertyName("notes")] public string? Notes { get; set; }
+
+    /// <summary>B11: node-политики — raw-JSON, сквозной перенос редактором.</summary>
+    [JsonPropertyName("policies")] public JsonElement? Policies { get; set; }
 }
 
 public sealed class DslEdge
@@ -79,6 +93,9 @@ public sealed class DslEdge
     [JsonPropertyName("to")] public string To { get; set; } = "";
     [JsonPropertyName("type")] public string? Type { get; set; }
     [JsonPropertyName("condition")] public string? Condition { get; set; }
+
+    /// <summary>B11: выражение при condition=expression (движок читает/пишет expr).</summary>
+    [JsonPropertyName("expr")] public string? Expr { get; set; }
 }
 
 public sealed class VisualGroup

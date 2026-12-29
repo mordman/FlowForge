@@ -27,7 +27,10 @@ public sealed record RoleAccessPolicy(
     bool CanEditWorkflows,
     bool CanRunWorkflows,
     bool CanManageCredentials,
-    bool CanManageRoles);
+    bool CanManageRoles,
+    /// <summary>S10 (аудит 2026-12-29): optimistic concurrency — эхо UpdatedAt из GET /admin/roles;
+    /// не совпало с БД → 409 ROLE_POLICY_CONFLICT (вместо last-PUT-wins). В PolicyJson не сохраняется.</summary>
+    DateTimeOffset? ExpectedUpdatedAt = null);
 
 /// <summary>Каналы платформы, закрываемые политикой (кроме блоков).</summary>
 public sealed record RoleCapabilities(
@@ -49,6 +52,7 @@ public sealed class RoleAccessStore(DbContextOptions<FlowForgeDbContext> options
 
     private readonly object _sync = new();
     private IReadOnlyList<RoleAccessPolicy>? _cache;
+    private IReadOnlyDictionary<string, DateTimeOffset>? _cacheUpdated;   // S10: UpdatedAt по роли
     private DateTimeOffset _cacheExpiresAt;   // Follow-up B (M5): TTL — расхождение реплик Gateway ≤30 c
     private DateTime? _lastEpoch;   // Follow-up D (M7+): эпоха политик (MAX UpdatedAt) на момент загрузки кеша
 
@@ -57,22 +61,38 @@ public sealed class RoleAccessStore(DbContextOptions<FlowForgeDbContext> options
 
     public IReadOnlyList<RoleAccessPolicy> List() => EnsureLoaded();
 
-    public void Upsert(RoleAccessPolicy policy, string updatedBy)
+    /// <summary>S10 (аудит 2026-12-29): UpdatedAt политик по ролям — эхом в PUT (expectedUpdatedAt).
+    /// Оптимистичная блокировка: параллельные правки двух админов больше не затирают друг друга молча.</summary>
+    public IReadOnlyDictionary<string, DateTimeOffset> Timestamps()
+    {
+        EnsureLoaded();
+        lock (_sync)
+        {
+            return _cacheUpdated ?? new Dictionary<string, DateTimeOffset>();
+        }
+    }
+
+    /// <summary>true — сохранено; false — 409-конфликт (expectedUpdatedAt не совпал).</summary>
+    public bool Upsert(RoleAccessPolicy policy, string updatedBy)
     {
         lock (_sync)
         {
             using var db = new FlowForgeDbContext(options);
             var row = db.RoleAccess.FirstOrDefault(r => r.TenantId == tenantId && r.Role == policy.Role);
+            if (policy.ExpectedUpdatedAt is { } expected && row is not null
+                && new DateTimeOffset(row.UpdatedAt, TimeSpan.Zero) != expected)
+                return false;   // S10: чужая правка уже в БД — не затираем молча
             if (row is null)
             {
                 row = new RoleAccessEntity { TenantId = tenantId, Role = policy.Role };
                 db.RoleAccess.Add(row);
             }
-            row.PolicyJson = JsonSerializer.Serialize(policy, Json);
+            row.PolicyJson = JsonSerializer.Serialize(policy with { ExpectedUpdatedAt = null }, Json);
             row.UpdatedBy = updatedBy;
             row.UpdatedAt = DateTime.UtcNow;
             db.SaveChanges();
             _cache = null;   // инвалидация: следующее чтение перегрузит из БД
+            return true;
         }
     }
 
@@ -174,11 +194,13 @@ public sealed class RoleAccessStore(DbContextOptions<FlowForgeDbContext> options
                     _cache = [.. rows.Select(Decode)];
                     StorageMode = "db";
                 }
+                _cacheUpdated = rows.ToDictionary(r => r.Role, r => new DateTimeOffset(r.UpdatedAt, TimeSpan.Zero));   // S10
                 _lastEpoch = rows.Count == 0 ? null : rows.Max(r => r.UpdatedAt);   // follow-up D: база эпохи
             }
             catch (Exception)
             {
                 _cache = [.. DefaultPolicies];   // fallback: БД до M7 (нет таблицы)
+                _cacheUpdated = new Dictionary<string, DateTimeOffset>();
                 StorageMode = "fallback";
             }
         }
@@ -423,6 +445,8 @@ public static class RbacAdminEndpoints
             storage = s.StorageMode,
             groups = BlockGroupTitles.All.Select(g => new { g.Code, g.Title }),
             roles = s.List(),
+            // S10 (аудит 2026-12-29): временные метки политик — эхом в PUT как expectedUpdatedAt
+            rolesUpdatedAt = s.Timestamps(),
         }));
 
         // Полный каталог для матрицы доступов (счётчик блоков по группам)
@@ -469,8 +493,14 @@ public static class RbacAdminEndpoints
                     validGroups = BlockGroupTitles.All.Select(g => g.Code),
                 });
 
-            s.Upsert(policy, updatedBy: RbacUser.From(http)?.Login ?? "anonymous");
-            return Results.Ok(new { role, saved = true });
+            var saved = s.Upsert(policy, updatedBy: RbacUser.From(http)?.Login ?? "anonymous");
+            return saved
+                ? Results.Ok(new { role, saved = true })
+                : Results.Json(new
+                {
+                    error = "ROLE_POLICY_CONFLICT",
+                    message = "политика роли изменилась параллельно (expectedUpdatedAt не совпал) — перечитайте и повторите правку",
+                }, statusCode: 409);
         });
 
         // Удаление политики роли (роль Keycloak остаётся — пользователь с ней теряет доступы)
@@ -498,10 +528,15 @@ public static class RbacAdminEndpoints
 /// <summary>
 /// Keycloak-токены: роли приходят вложенными JSON-клеймами realm_access.roles /
 /// resource_access.{client}.roles / roles — разворачиваем в ClaimTypes.Role (IsInRole).
+/// S1 (аудит 2026-12-29): resource_access разворачивается только для клиентов платформы
+/// (allowlist/azp) — роль «admin» постороннего приложения realm не должна давать
+/// платформенного админа.
 /// </summary>
 public static class KeycloakClaims
 {
-    public static void AddRoleClaims(Microsoft.AspNetCore.Authentication.JwtBearer.TokenValidatedContext ctx)
+    public static void AddRoleClaims(
+        Microsoft.AspNetCore.Authentication.JwtBearer.TokenValidatedContext ctx,
+        IReadOnlyList<string>? allowedClients = null)
     {
         if (ctx.Principal?.Identity is not ClaimsIdentity identity || !identity.IsAuthenticated)
             return;
@@ -511,13 +546,16 @@ public static class KeycloakClaims
             && identity.FindFirst(ClaimTypes.NameIdentifier) is null)
             identity.AddClaim(new Claim(ClaimTypes.NameIdentifier, sub));
 
+        var azp = identity.FindFirst("azp")?.Value ?? "";
         var added = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var name in new[] { "realm_access", "resource_access", "roles" })
             foreach (var raw in identity.FindAll(name).Select(c => c.Value).ToList())
-                AddRolesFromJson(identity, raw, added);
+                AddRolesFromJson(identity, raw, added, name, allowedClients, azp);
     }
 
-    private static void AddRolesFromJson(ClaimsIdentity identity, string json, HashSet<string> added)
+    private static void AddRolesFromJson(
+        ClaimsIdentity identity, string json, HashSet<string> added,
+        string claimName, IReadOnlyList<string>? allowedClients, string azp)
     {
         try
         {
@@ -531,9 +569,12 @@ public static class KeycloakClaims
             }
             else if (root.ValueKind == JsonValueKind.Object)
             {
-                // resource_access: { "flowforge-gateway": { "roles": [...] } }
+                // resource_access: { "flowforge-gateway": { "roles": [...] }, "чужое-приложение": {...} }
+                // S1 (аудит 2026-12-29): разворачиваем только клиентов платформы (allowlist/azp) —
+                // роль admin постороннего приложения realm не даёт платформенного админа
                 foreach (var client in root.EnumerateObject())
-                    if (client.Value.ValueKind == JsonValueKind.Object
+                    if (IsPlatformClient(client.Name, allowedClients, azp)
+                        && client.Value.ValueKind == JsonValueKind.Object
                         && client.Value.TryGetProperty("roles", out var clientRoles)
                         && clientRoles.ValueKind == JsonValueKind.Array)
                         Add(identity, clientRoles, added);
@@ -548,6 +589,11 @@ public static class KeycloakClaims
             // не JSON — игнорируем (клейм с тем же именем в другом формате)
         }
     }
+
+    private static bool IsPlatformClient(string client, IReadOnlyList<string>? allowedClients, string azp)
+        => allowedClients is null || allowedClients.Count == 0
+           || string.Equals(client, azp, StringComparison.OrdinalIgnoreCase)
+           || allowedClients.Contains(client, StringComparer.OrdinalIgnoreCase);
 
     private static void Add(ClaimsIdentity identity, JsonElement roles, HashSet<string> added)
     {

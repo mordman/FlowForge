@@ -36,6 +36,33 @@ describe('DSL ⇄ канвас', () => {
     expect(back.layout?.visualGroups).toHaveLength(1);
   });
 
+  it('B11: roundtrip не теряет корневые секции DSL, expr рёбер и node-политики', () => {
+    const full: WorkflowDsl = {
+      ...dsl,
+      params: [{ name: 'path', type: 'string', required: true }],
+      vars: [{ name: 'threshold', scope: 'run', value: 10 }],
+      settings: { executionTimeoutMs: 600000, maxConcurrency: 4, timezone: 'Europe/Moscow' },
+      eventHandlers: [{ event: 'run.failed', action: 'run', workflowId: 'wf-err' }],
+      environments: { dev: { path: '/dev' } },
+      graph: {
+        nodes: [
+          { ...dsl.graph.nodes[0], policies: { timeoutMs: 5000 } },
+          dsl.graph.nodes[1],
+        ],
+        edges: [{ from: 'start', to: 'etl', condition: 'expression', expr: '={{ $json.ok }}' }],
+      },
+    };
+    const back = toDsl(fromDsl(full));
+    expect(back.params).toEqual(full.params);
+    expect(back.vars).toEqual(full.vars);
+    expect(back.settings).toEqual(full.settings);
+    expect(back.eventHandlers).toEqual(full.eventHandlers);
+    expect(back.environments).toEqual(full.environments);
+    expect(back.graph.edges[0].expr).toBe('={{ $json.ok }}');
+    expect(back.graph.edges[0].condition).toBe('expression');
+    expect(back.graph.nodes[0].policies).toEqual({ timeoutMs: 5000 });
+  });
+
   it('toDsl опускает опциональные поля (чистый DSL)', () => {
     const m = fromDsl(dsl);
     const back = toDsl(m);

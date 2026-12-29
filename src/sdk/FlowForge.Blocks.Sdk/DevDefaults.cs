@@ -33,6 +33,12 @@ public sealed class InMemoryIdempotencyStore : IIdempotencyStore
             DateTimeOffset.UtcNow, DateTimeOffset.UtcNow.AddHours(24));
         return Task.CompletedTask;
     }
+
+    /// <summary>B5 (аудит 2026-12-29): атомарный claim — TryAdd: второй параллельный run
+    /// с тем же ключом не проходит и не исполняет эффект повторно.</summary>
+    public Task<bool> TryClaimAsync(string key, CancellationToken ct)
+        => Task.FromResult(_store.TryAdd(key,
+            new IdempotencyRecord(key, "pending", null, null, DateTimeOffset.UtcNow, null)));
 }
 
 [Obsolete("Dev-only; заменяется PG-реализацией в M1")]

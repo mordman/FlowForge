@@ -2,6 +2,7 @@
 import { HubConnectionBuilder } from '@microsoft/signalr';
 import type { HubConnection } from '@microsoft/signalr';
 import type { RunEventSignalr } from './types';
+import { loadSettings } from '../state/settings';
 
 export type RunEventListener = (ev: RunEventSignalr) => void;
 
@@ -15,7 +16,11 @@ export class RunsHubClient {
   private ensureConnection(): HubConnection {
     if (!this.connection) {
       this.connection = new HubConnectionBuilder()
-        .withUrl(`${this.baseUrl.replace(/\/$/, '')}/hubs/runs`)
+        // K4/S3 (аудит 2026-12-29): хаб в keycloak-режиме требует авторизацию — токен
+        // прилагается к SignalR-соединению (access_token в query, JwtBearer читает его)
+        .withUrl(`${this.baseUrl.replace(/\/$/, '')}/hubs/runs`, {
+          accessTokenFactory: () => loadSettings().token ?? '',
+        })
         .withAutomaticReconnect([0, 2000, 5000, 10000, 30000])   // §10: ретраи с ростом пауз
         .build();
       this.connection.on('run-event', (ev: RunEventSignalr) => {

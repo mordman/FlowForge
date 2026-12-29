@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+
 namespace FlowForge.Blocks;
 
 /// <summary>Значение учётной записи: подставляется в runtime, никогда не логируется и не сериализуется в DSL.</summary>
@@ -38,10 +40,12 @@ public interface IHttpClientFactory
     HttpClient CreateClient(string name);
 }
 
-/// <summary>Область видимости переменных (§1.7): run / workflowStatic / project / env.</summary>
+/// <summary>Область видимости переменных (§1.7): run / workflowStatic / project / env.
+/// B3 (аудит 2026-12-29): ConcurrentDictionary вместо Dictionary + Snapshot() возвращает копию:
+/// параллельные волны не мутируют общий словарь и не читают живой словарь на записи.</summary>
 public sealed class VariableScope
 {
-    private readonly Dictionary<string, (object? Value, string Scope)> _values = [];
+    private readonly ConcurrentDictionary<string, (object? Value, string Scope)> _values = new();
 
     public bool TryGet(string name, out object? value)
     {
@@ -55,8 +59,9 @@ public sealed class VariableScope
 
     public string? ScopeOf(string name) => _values.GetValueOrDefault(name).Scope;
 
-    /// <summary>Снимок всех переменных с их областями (для $vars в выражениях §2).</summary>
-    public IReadOnlyDictionary<string, (object? Value, string Scope)> Snapshot() => _values;
+    /// <summary>Снимок всех переменных с их областями (для $vars в выражениях §2) — копия.</summary>
+    public IReadOnlyDictionary<string, (object? Value, string Scope)> Snapshot()
+        => _values.ToDictionary(kv => kv.Key, kv => kv.Value);
 
     /// <summary>Ветка run-переменных: копия для параллельных веток Run.</summary>
     public VariableScope ForkRunScope()

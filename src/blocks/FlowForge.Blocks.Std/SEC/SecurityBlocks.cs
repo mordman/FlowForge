@@ -289,7 +289,10 @@ public sealed class RsaVerifyBlock : IBlock
 }
 
 /// <summary>SEC-06 GetSecret: значение секрета из vault по пути (§4.17, §7).
-/// Ключи vault-токенов — в CredentialHub; в item уходит только значение.</summary>
+/// Ключи vault-токенов — в CredentialHub. B1 (аудит 2026-12-29): значение НЕ сериализуется
+/// в outputs (NodeRunState → block_results в БД + тело вебхука в lastNode-режиме) — в item
+/// остаётся редакт-маркер, само значение уходит только в runtime-переменную targetField
+/// (читается в выражениях как $vars.{targetField}).</summary>
 [Block("SEC.GetSecret", "1.0.0", Category = "SEC", DisplayName = "GetSecret (vault)")]
 public sealed class GetSecretBlock(IVaultClient vault) : IBlock
 {
@@ -326,9 +329,13 @@ public sealed class GetSecretBlock(IVaultClient vault) : IBlock
         foreach (var item in ctx.Input.Items)
         {
             var json = item.Json.DeepClone().AsObject();
-            json[targetField] = value;
+            // B1 (аудит 2026-12-29): значение секрета не сериализуется в outputs (NodeRunState →
+            // block_results в БД + тело вебхука в lastNode-режиме) — в item остаётся редакт-маркер;
+            // само значение уходит только в runtime-переменную targetField ($vars.{targetField})
+            json[targetField] = $"[REDACTED:{targetField}]";
             items.Add(new Item(json));
         }
+        ctx.Vars.Set(targetField, value, "run");
         return new BlockResult(new Dictionary<string, List<Item>> { ["main"] = items });
     }
 }

@@ -18,6 +18,10 @@ export interface CanvasModel {
   nodes: CanvasNode[];
   edges: CanvasEdge[];
   visualGroups: VisualGroup[];
+  /** B11 (аудит 2026-12-29): исходный DSL — корневые секции, не редактируемые канвасом
+   * (params/vars/settings/environments/eventHandlers, graph.groups, описание, layout),
+   * переносятся в toDsl() без потерь. */
+  source?: WorkflowDsl;
 }
 
 let edgeSeq = 0;
@@ -42,6 +46,7 @@ export function fromDsl(dsl: WorkflowDsl): CanvasModel {
     nodes,
     edges,
     visualGroups: dsl.layout?.visualGroups ?? [],
+    source: dsl,   // B11: корневые секции переживут сохранение
   };
 }
 
@@ -57,6 +62,7 @@ export function toDsl(model: CanvasModel): WorkflowDsl {
     ...(n.idempotencyKey ? { idempotencyKey: n.idempotencyKey } : {}),
     ...(n.group ? { group: n.group } : {}),
     ...(n.notes ? { notes: n.notes } : {}),
+    ...(n.policies ? { policies: n.policies } : {}),   // B11: node-политики не теряются
   }));
   const edges: DslEdge[] = model.edges.map((e) => ({
     from: e.from, to: e.to,
@@ -64,13 +70,28 @@ export function toDsl(model: CanvasModel): WorkflowDsl {
     ...(e.condition ? { condition: e.condition } : {}),
     ...(e.expr ? { expr: e.expr } : {}),
   }));
+  // B11 (аудит 2026-12-29): корневые секции исходного DSL (params/vars/settings/environments/
+  // eventHandlers), graph.groups и описание сценария канвас не редактирует — переносим без потерь;
+  // layout — визуальные группы редактора (пустые — из исходного DSL).
+  const source = model.source;
   return {
-    schemaVersion: '1.0',
-    metadata: { id: model.workflowId, name: model.name, version: model.version },
-    graph: { nodes, edges },
+    ...(source?.params ? { params: source.params } : {}),
+    ...(source?.vars ? { vars: source.vars } : {}),
+    ...(source?.settings ? { settings: source.settings } : {}),
+    ...(source?.environments ? { environments: source.environments } : {}),
+    ...(source?.eventHandlers ? { eventHandlers: source.eventHandlers } : {}),
+    schemaVersion: source?.schemaVersion ?? '1.0',
+    metadata: {
+      id: model.workflowId, name: model.name, version: model.version,
+      ...(source?.metadata?.description ? { description: source.metadata.description } : {}),
+    },
+    graph: {
+      nodes, edges,
+      ...(source?.graph?.groups ? { groups: source.graph.groups } : {}),
+    },
     ...(model.visualGroups.length > 0
       ? { layout: { visualGroups: model.visualGroups } }
-      : {}),
+      : source?.layout ? { layout: source.layout } : {}),
   };
 }
 

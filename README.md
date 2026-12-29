@@ -218,12 +218,14 @@ curl -X POST http://localhost:5000/api/v1/runs ^
 
 ## Известные ограничения
 
-- **Co-host Gateway (M1+)**: интеграционные блоки, зависящие от `ctx.Db`/`ctx.Http` (DB.*, NET.*,
-  SCR.Python, LLM.* и др.), в единственном прод-хосте работают через заглушки
-  (`ThrowingDbFactory`/`ThrowingHttpFactory`) — вынос в Workers-хост обязателен для прод-интеграций.
-- **Независимый аудит 2026-12-29** (пункт 7 плана M7): [docs/m7/audit-independent-2026-12-29.md](docs/m7/audit-independent-2026-12-29.md) —
-  11/11 исправлений ревью подтверждены; новые находки (4 критических, приоритет — авторизация
-  `/admin/api/*` панели, SSRF `//`-обход, AgentHub, DSL round-trip) — дорожная карта в документе.
+- **Co-host Gateway (M1+)**: DB.*/NET.*/LLM.*/SND.*-блоки работают через реальные фабрики
+  (`AdoDbProviderFactory`: SQLite/PostgreSQL; `PooledHttpClientFactory`) — mysql/mssql/oracle
+  требуют подключения ADO-пакета у хоста (ошибка явная). Вынос в Workers-хост остаётся
+  масштабным решением (§8).
+- **Независимый аудит 2026-12-29** (пункт 7 плана M7): [отчёт](docs/m7/audit-independent-2026-12-29.md) —
+  11/11 исправлений ревью подтверждены; находки аудита (4 критических, 11 высоких, 16 средних)
+  **исправлены 2026-12-29** — состав и трассировка: [docs/m7/fixes-2026-12-29.md](docs/m7/fixes-2026-12-29.md);
+  отложенное (durable-reconcile EffectJournal, JSON-Schema входов, OIDC-refresh и др.) — в issues.
 - **Actions на репо не выполнялись** у PR #48–#59 (check-runs пусты) — верификация локальными
   прогонами, эквивалентными джобам build.yml (см. [docs/m7](docs/m7/README.md)).
 - **ImageSharp 3.1.x**: TIFF/ICC-advisories исправлены только в 3.2.0, которая вводит

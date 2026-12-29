@@ -249,6 +249,29 @@ public sealed class DbIdempotencyStore(DbContextOptions<FlowForgeDbContext> opti
         await db.SaveChangesAsync(ct);
     }
 
+    /// <summary>B5 (аудит 2026-12-29): атомарный claim — INSERT pending «если ключ свободен»;
+    /// конфликт PK (ключ уже занят pending/succeeded другого исполнителя) → false.</summary>
+    public async Task<bool> TryClaimAsync(string key, CancellationToken ct = default)
+    {
+        await using var db = new FlowForgeDbContext(options);
+        db.Idempotency.Add(new IdempotencyEntity
+        {
+            Key = key,
+            TenantId = "default",
+            Status = "pending",
+            CreatedAt = DateTime.UtcNow,
+        });
+        try
+        {
+            await db.SaveChangesAsync(ct);
+            return true;
+        }
+        catch (DbUpdateException)
+        {
+            return false;   // ключ уже занят
+        }
+    }
+
     internal static string ToJson(BlockResult result)
     {
         var ports = new JsonObject();

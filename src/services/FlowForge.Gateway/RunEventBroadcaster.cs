@@ -54,6 +54,11 @@ public sealed class BroadcastingRunStore(
             _published[state.RunId] = state.Events.Count;
         foreach (var ev in fresh)
             await notifier.NotifyAsync(state.RunId, Translate(ev.Type), ev.NodeId, ev.Message, ct);
+        // S16 (аудит 2026-12-29): успешный run завершён навсегда — счётчик больше не нужен
+        // (иначе _published растёт бесконечно). Failed/Cancelled/Paused оставляем: run может быть
+        // возобновлён (resume) и продолжит досылать только новые события.
+        if (state.Status is RunStatus.Succeeded)
+            _published.TryRemove(state.RunId, out _);
     }
 
     private static string Translate(string type) => type switch

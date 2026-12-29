@@ -6,26 +6,32 @@ on:
     branches: [main]
   pull_request:
 
+# B12 (аудит 2026-12-29): supply-chain — все actions запинены по SHA (теги мутабельны),
+# promtool — по sha256, pip — по версии; npm ci вернул audit.
+
 jobs:
   artifacts:
     name: Валидация артефактов (реестр 202 / DSL Schema / примеры)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: "3.12"
-      - run: pip install jsonschema
+      - run: python -m pip install "jsonschema==4.23.0"
       - run: python scripts/validate_artifacts.py
 
   alerts:
     name: Alert-правила (promtool check rules, §11.6)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - name: promtool из релиза Prometheus
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: promtool из релиза Prometheus (sha256-проверка — B12)
         run: |
-          curl -sL https://github.com/prometheus/prometheus/releases/download/v3.4.1/prometheus-3.4.1.linux-amd64.tar.gz | tar xz --strip-components=1 prometheus-3.4.1.linux-amd64/promtool
+          set -euo pipefail
+          curl -sL -o promtool.tar.gz https://github.com/prometheus/prometheus/releases/download/v3.4.1/prometheus-3.4.1.linux-amd64.tar.gz
+          echo "09203151c132f36b004615de1a3dea22117ad17e6d7a59962e34f3abf328f312  promtool.tar.gz" | sha256sum -c -
+          tar xzf promtool.tar.gz --strip-components=1 prometheus-3.4.1.linux-amd64/promtool
           ./promtool check rules infra/observability/alerts.yml
 
   client:
@@ -35,16 +41,25 @@ jobs:
       run:
         working-directory: client
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 24
           cache: npm
           cache-dependency-path: client/package-lock.json
-      - run: npm ci --no-audit --no-fund
+      - run: npm ci --no-fund   # B12: --no-audit снят — npm audit возвращён
       - run: npx tsc --noEmit
       - run: npx vitest run
       - run: npx vite build
+      - name: Гвард дрейфа dist (S11, ADR-0007/0008) — свежая сборка == закоммиченная
+        run: |
+          npx vite build --outDir dist-check --emptyOutDir
+          if ! diff -r dist dist-check > /dev/null; then
+            echo "::error::client/dist дрейфует от исходников (PR #59): пересоберите и закоммитьте dist"
+            diff -r dist dist-check | head -40 || true
+            exit 1
+          fi
+          rm -rf dist-check
       - name: Playwright chromium
         run: npx playwright install chromium --with-deps
       - run: npx playwright test --config e2e/playwright.config.ts
@@ -56,23 +71,32 @@ jobs:
       run:
         working-directory: admin/client
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 24
           cache: npm
           cache-dependency-path: admin/client/package-lock.json
-      - run: npm ci --no-audit --no-fund
+      - run: npm ci --no-fund   # B12: --no-audit снят — npm audit возвращён
       - run: npx tsc --noEmit
       - run: npx vitest run
       - run: npx vite build   # dist коммитится; джоба защищает от дрейфа исходников относительно поставки (ADR-0007/0008)
+      - name: Гвард дрейфа dist (S11, ADR-0007/0008) — свежая сборка == закоммиченная
+        run: |
+          npx vite build --outDir dist-check --emptyOutDir
+          if ! diff -r dist dist-check > /dev/null; then
+            echo "::error::admin/client/dist дрейфует от исходников: пересоберите и закоммитьте dist"
+            diff -r dist dist-check | head -40 || true
+            exit 1
+          fi
+          rm -rf dist-check
 
   maui:
     name: "MAUI-клиент (§6, M6.2): сборка net10.0-windows"
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
         with:
           dotnet-version: 10.0.x
       - name: Установка MAUI-workload
@@ -84,8 +108,8 @@ jobs:
     name: Build + tests (.NET 10)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
         with:
           dotnet-version: 10.0.x
       - run: dotnet build src/FlowForge.sln -c Release
@@ -97,7 +121,7 @@ jobs:
           --blame-crash --blame-crash-dump-type mini
       - name: TestResults в артефакт (дампы/последовательности blame)
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: testresults
           path: |

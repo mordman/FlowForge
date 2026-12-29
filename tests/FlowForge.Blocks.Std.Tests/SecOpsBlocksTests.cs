@@ -110,17 +110,22 @@ public sealed class SecOpsBlocksTests
     }
 
     [Fact]
-    public async Task GetSecret_puts_value_into_items()
+    public async Task GetSecret_redacts_items_and_sets_runtime_var()
     {
+        // B1 (аудит 2026-12-29): значение секрета не сериализуется в outputs — только
+        // редакт-маркер в item и значение в runtime-переменную targetField ($vars.secret)
+        var vars = new VariableScope();
         var block = new GetSecretBlock(new FakeVault());
         var result = await block.ExecuteAsync(TestBlocks.Ctx(new JsonObject
         { ["path"] = "payments/api-key", ["field"] = "value" },
-            items: [J("""{ "order": 1 }"""), J("""{ "order": 2 }""")]), CancellationToken.None);
+            items: [J("""{ "order": 1 }"""), J("""{ "order": 2 }""")], vars), CancellationToken.None);
 
         Assert.Equal(2, result.Ports["main"].Count);
-        Assert.Equal("secret-of-payments/api-key",
+        Assert.Equal("[REDACTED:secret]",
             (string?)result.Ports["main"][0].Json["secret"]!);
         Assert.Equal(1, (int)result.Ports["main"][0].Json["order"]!);
+        Assert.True(vars.TryGet("secret", out var secret));
+        Assert.Equal("secret-of-payments/api-key", secret);
 
         await Assert.ThrowsAsync<KeyNotFoundException>(() => block.ExecuteAsync(
             TestBlocks.Ctx(new JsonObject { ["path"] = "x", ["field"] = "нет" },

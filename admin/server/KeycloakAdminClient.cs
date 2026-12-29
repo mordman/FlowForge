@@ -24,6 +24,15 @@ public sealed class KeycloakNotConfiguredException : Exception
 public sealed record KeycloakUser(
     string Id, string Username, string? Email, bool Enabled, IReadOnlyList<string> Roles);
 
+/// <summary>S12 (аудит 2026-12-29): роль realm не найдена в Keycloak — 404 вместо голого 500.</summary>
+public sealed class KeycloakRoleNotFoundException : Exception
+{
+    public KeycloakRoleNotFoundException(string role)
+        : base($"роль realm «{role}» не найдена в Keycloak")
+    {
+    }
+}
+
 /// <summary>Клиент Keycloak Admin REST (typed client: AddHttpClient&lt;KeycloakAdminClient&gt;()).</summary>
 public sealed class KeycloakAdminClient
 {
@@ -39,6 +48,7 @@ public sealed class KeycloakAdminClient
     public KeycloakAdminClient(HttpClient http, IConfiguration config)
     {
         _http = http;
+        _http.Timeout = TimeSpan.FromSeconds(30);   // S12 (аудит 2026-12-29): было 100 с по умолчанию — зависшая панель на полторы минуты
         _clientId = config["AdminPanel:Keycloak:AdminClientId"];
         _clientSecret = config["AdminPanel:Keycloak:AdminClientSecret"];
         var authority = config["AdminPanel:Keycloak:Authority"]?.TrimEnd('/');
@@ -113,19 +123,29 @@ public sealed class KeycloakAdminClient
         using var response = await _http.SendAsync(request);
         response.EnsureSuccessStatusCode();
         using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-        var users = new List<KeycloakUser>();
+        var parsed = new List<(string Id, string Username, string? Email, bool Enabled)>();
         foreach (var u in doc.RootElement.EnumerateArray())
-        {
-            var id = u.TryGetProperty("id", out var idEl) ? idEl.GetString() ?? "" : "";
-            var roles = await ListUserRolesAsync(id);
-            users.Add(new KeycloakUser(
-                Id: id,
+            parsed.Add((
+                Id: u.TryGetProperty("id", out var idEl) ? idEl.GetString() ?? "" : "",
                 Username: u.TryGetProperty("username", out var name) ? name.GetString() ?? "" : "",
                 Email: u.TryGetProperty("email", out var email) ? email.GetString() : null,
-                Enabled: u.TryGetProperty("enabled", out var enabled) && enabled.GetBoolean(),
-                Roles: roles));
-        }
-        return users;
+                Enabled: u.TryGetProperty("enabled", out var enabled) && enabled.GetBoolean()));
+
+        // S12 (аудит 2026-12-29): bulk-эндпоинта «пользователи с ролями» у Keycloak нет — N+1
+        // неизбежен, но параллелим с ограничением (8): 100 пользователей ≈ 13 волн вместо 100 подряд;
+        // сбой role-mappings не теряет пользователя (роли — пустые)
+        using var gate = new SemaphoreSlim(8);
+        var roles = new System.Collections.Concurrent.ConcurrentDictionary<string, IReadOnlyList<string>>();
+        await Task.WhenAll(parsed.Select(async u =>
+        {
+            if (u.Id.Length == 0)
+                return;
+            await gate.WaitAsync();
+            try { roles[u.Id] = await ListUserRolesAsync(u.Id); }
+            finally { gate.Release(); }
+        }));
+        return [.. parsed.Select(u => new KeycloakUser(
+            u.Id, u.Username, u.Email, u.Enabled, roles.GetValueOrDefault(u.Id) ?? []))];
     }
 
     /// <summary>Realm-роли пользователя (для матрицы панели); сбой — пустой список, не теряем пользователя.</summary>
@@ -166,6 +186,8 @@ public sealed class KeycloakAdminClient
     {
         using var request = await RequestAsync(HttpMethod.Get, $"roles/{role}");
         using var response = await _http.SendAsync(request);
+        if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
+            throw new KeycloakRoleNotFoundException(role);   // S12: 404 вместо EnsureSuccess → голый 500
         response.EnsureSuccessStatusCode();
         using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         var root = doc.RootElement;

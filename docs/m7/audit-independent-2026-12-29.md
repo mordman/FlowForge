@@ -1,5 +1,9 @@
 # Независимый аудит — 2026-12-29 (пункт 7 плана исправлений)
 
+> **Статус исправлений**: K1–K4, B1–B12 (B4 — частично), 11/16 средних и часть низких —
+> исправлены в тот же день, состав и трассировка: [fixes-2026-12-29.md](fixes-2026-12-29.md).
+> Отложенное (durable-reconcile EffectJournal, JSON-Schema входов, OIDC-refresh и др.) — в issues.
+
 Аудит `main @ 37edd65` (после PR #48–#59, включая follow-ups A–D и DB-15).
 Метод: статический полный просмотр четырёх зон (Gateway/RBAC — 1127 строк Program.cs целиком;
 панель + Keycloak + deploy; ядро GraphEngine/Expressions/SDK/Blocks.Std/инфраструктура;

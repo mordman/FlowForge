@@ -8,11 +8,13 @@ public sealed class RunsHubClient : IAsyncDisposable
     private HubConnection? _connection;
     private Task? _starting;
     private readonly string _baseUrl;
+    private readonly Func<string?>? _tokenProvider;   // B10/K4: токен хаба в keycloak-режиме
     private readonly Dictionary<string, HashSet<Action<RunEventSignalr>>> _listeners = [];
 
-    public RunsHubClient(string baseUrl)
+    public RunsHubClient(string baseUrl, Func<string?>? tokenProvider = null)
     {
         _baseUrl = baseUrl.TrimEnd('/');
+        _tokenProvider = tokenProvider;
     }
 
     public HubConnectionState State => _connection?.State ?? HubConnectionState.Disconnected;
@@ -21,7 +23,13 @@ public sealed class RunsHubClient : IAsyncDisposable
     {
         if (_connection is not null) return _connection;
         _connection = new HubConnectionBuilder()
-            .WithUrl($"{_baseUrl}/hubs/runs")
+            .WithUrl($"{_baseUrl}/hubs/runs", options =>
+            {
+                // K4/S3 (аудит 2026-12-29): хаб в keycloak-режиме требует авторизацию —
+                // токен прилагается к соединению (access_token, JwtBearer читает его из query)
+                if (_tokenProvider is not null)
+                    options.AccessTokenProvider = () => Task.FromResult(_tokenProvider());
+            })
             .WithAutomaticReconnect(new[] { TimeSpan.Zero, TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(30) })   // §10: ретраи с ростом пауз
             .Build();
         _connection.On<RunEventSignalr>("run-event", ev =>

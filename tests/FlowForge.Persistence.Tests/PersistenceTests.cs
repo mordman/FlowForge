@@ -257,6 +257,23 @@ public sealed class PersistenceTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task IdempotencyStore_try_claim_is_atomic()
+    {
+        // B5 (аудит 2026-12-29): атомарный claim — INSERT «если ключ свободен»;
+        // второй параллельный run с тем же ключом не проходит
+        var store = new DbIdempotencyStore(Options);
+        Assert.True(await store.TryClaimAsync("key-claim"));
+        Assert.False(await store.TryClaimAsync("key-claim"));   // pending первого исполнителя
+        Assert.Equal("pending", (await store.GetAsync("key-claim"))!.Status);
+
+        await store.SetSucceededAsync("key-claim", new BlockResult());
+        Assert.False(await store.TryClaimAsync("key-claim"));   // succeeded — тоже занят
+
+        // свободный ключ — claim проходит
+        Assert.True(await store.TryClaimAsync("key-claim-2"));
+    }
+
+    [Fact]
     public async Task EffectJournal_writes_intent_completes_and_fails()
     {
         var journal = new DbEffectJournal(Options);

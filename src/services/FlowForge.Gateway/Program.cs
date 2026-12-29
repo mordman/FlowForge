@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Threading.RateLimiting;
 using FlowForge.Storage;
 using FlowForge.Blocks;
 using FlowForge.Blocks.Std;
@@ -49,6 +50,25 @@ builder.Services.AddFlowForgeTelemetry();   // §11 M5.2a: OTel трейсы/м�
 builder.Services.AddSignalR();
 builder.Services.AddOpenApi();   // §18-10: OpenAPI-документ /openapi/v1.json
 
+// S4 (аудит 2026-12-29): rate limiting публичных поверхностей (вебхуки/формы/согласования) —
+// аноним не должен запускать сценарии в цикле. Фиксированное окно на IP: 120 запросов/мин
+// (настройка RateLimit:PermitLimit / RateLimit:WindowSeconds; 0 — выключить).
+var ratePermitLimit = int.TryParse(config["RateLimit:PermitLimit"], out var permit) && permit >= 0 ? permit : 120;
+var rateWindowSeconds = int.TryParse(config["RateLimit:WindowSeconds"], out var windowSec) && windowSec > 0 ? windowSec : 60;
+if (ratePermitLimit > 0)
+    builder.Services.AddRateLimiter(o =>
+    {
+        o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+        o.AddPolicy("public-endpoints", ctx => RateLimitPartition.GetFixedWindowLimiter(
+            ctx.Connection.RemoteIpAddress?.ToString() ?? "anonymous",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = ratePermitLimit,
+                Window = TimeSpan.FromSeconds(rateWindowSeconds),
+                QueueLimit = 0,
+            }));
+    });
+
 // M7: CORS — по умолчанию как в M0–M6 (dev: любые источники); Cors:AllowedOrigins (CSV) — прод-ограничение
 var corsOrigins = config["Cors:AllowedOrigins"];
 builder.Services.AddCors(o => o.AddDefaultPolicy(p =>
@@ -81,7 +101,9 @@ if (authMode == "keycloak")
             {
                 OnTokenValidated = ctx =>
                 {
-                    KeycloakClaims.AddRoleClaims(ctx);
+                    // S1 (аудит 2026-12-29): resource_access разворачивается только для клиентов
+                    // платформы (allowlist/azp) — роли посторонних приложений realm не дают платформенных прав
+                    KeycloakClaims.AddRoleClaims(ctx, allowedClients);
                     // Follow-up A (H4, §13): azp-allowlist — токен должен быть выпущен клиенту платформы
                     if (validateAzp && allowedClients.Count > 0)
                     {
@@ -141,7 +163,9 @@ builder.Services.AddSingleton(sp => new RoleAccessStore(
 // опрос БД-эпохи (Rbac:PolicyCachePollSeconds, дефолт 5 c; 0 — выкл)
 builder.Services.AddHostedService<RoleAccessCacheInvalidator>();
 
-builder.Services.AddSingleton<FlowForge.Blocks.IDbProviderFactory, ThrowingDbFactory>();
+// B6 (аудит 2026-12-29): реальные провайдеры вместо заглушек Throwing* — DB-блоки (SQLite/PG,
+// пакеты платформы) и NET-блоки (пул System.Net.Http) работают в co-host хосте
+builder.Services.AddSingleton<FlowForge.Blocks.IDbProviderFactory, AdoDbProviderFactory>();
 // Follow-up C (M6): секрет форм/согласований — вычисляем один раз: прод без конфига (dev-ключ) — fail-fast ниже
 var formsSecret = config["FlowForge:FormsSecret"] ?? "flowforge-forms-dev";
 // Follow-up D (M6, §4.16, ADR-0009): тикеты форм/согласований — persist в form_tickets:
@@ -160,7 +184,8 @@ builder.Services.AddSingleton<AgentRegistry>();   // DeviceAgent-и (§8, M4.2):
 builder.Services.AddSingleton<IAgentCommandDispatcher, AgentCommandDispatcher>();
 if ((config["FlowForge:HardwareMode"] ?? "simulator") == "agent")   // §8: HW через DeviceAgent
     builder.Services.Replace(ServiceDescriptor.Singleton<FlowForge.Blocks.IHardwareGateway, AgentHardwareGateway>());
-builder.Services.AddSingleton<FlowForge.Blocks.IHttpClientFactory, ThrowingHttpFactory>();
+builder.Services.AddSingleton<FlowForge.Blocks.IHttpClientFactory>(sp =>
+    new PooledHttpClientFactory(sp.GetRequiredService<System.Net.Http.IHttpClientFactory>()));   // B6: пул вместо Throwing
 
 builder.Services.Replace(ServiceDescriptor.Singleton<IRunStore>(sp =>
     new BroadcastingRunStore(
@@ -179,6 +204,11 @@ app.MapScalarApiReference();   // GET /scalar — интерактивная д�
 // Follow-up A (M9): прод с dev-дефолтами — громкие предупреждения в лог (поверхность не блокируем).
 if (app.Environment.IsProduction())
 {
+    if (authMode == "test")
+        // B9 (аудит 2026-12-29): X-Test-User/X-Test-Roles — имперсонация админа без аутентификации;
+        // в проде — fail-fast, а не предупреждение
+        throw new InvalidOperationException(
+            "FlowForge: Authentication:Mode=test в Production запрещён — X-Test-* имперсонирует админа без аутентификации (задайте keycloak)");
     if (authMode == "none")
         app.Logger.LogWarning("FlowForge: Authentication:Mode=none в Production — поверхность API открыта (задайте keycloak)");
     if (string.IsNullOrWhiteSpace(corsOrigins))
@@ -189,6 +219,12 @@ if (app.Environment.IsProduction())
         throw new InvalidOperationException(
             "FlowForge:FormsSecret не задан в Production (или равен dev-ключу flowforge-forms-dev) — " +
             "задайте секрет до старта: подпись форм/согласований §4.16 не должна быть подделываемой");
+    // B7 (аудит 2026-12-29): мастер-ключ кредов без конфига генерируется случайно на процесс —
+    // после рестарта все креды в БД необратимо не расшифровываются. В проде — fail-fast
+    if (string.IsNullOrWhiteSpace(config["FlowForge:CredentialsMasterKeyBase64"]))
+        throw new InvalidOperationException(
+            "FlowForge:CredentialsMasterKeyBase64 не задан в Production — мастер-ключ был бы случайным на процесс (рестарт делал бы все креды в БД необратимо нечитаемыми)");
+
     if (authMode == "keycloak" && string.IsNullOrWhiteSpace(internalSecret))
         app.Logger.LogWarning("Authentication:InternalSharedSecret не задан в keycloak-режиме — /internal/* отвечает 503 (сервисный токен ChatGateway→Gateway)");
     if (authMode == "keycloak" && !validateAzp)
@@ -199,7 +235,17 @@ if (app.Environment.IsProduction())
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<FlowForgeDbContext>();
-    db.Database.EnsureCreated();
+    // S14 (аудит 2026-12-29): стартовая гонка с PostgreSQL в compose — ретраи EnsureCreated
+    // (до 6 попыток, экспоненциальная пауза до 15 с; последняя ошибка наружу — fail-fast)
+    for (var attempt = 1; ; attempt++)
+    {
+        try { db.Database.EnsureCreated(); break; }
+        catch (Exception ex) when (attempt < 6)
+        {
+            app.Logger.LogWarning(ex, "EnsureCreated: попытка {Attempt} не удалась — ждём БД", attempt);
+            await Task.Delay(TimeSpan.FromSeconds(Math.Min(2 * attempt, 15)));
+        }
+    }
     RoleAccessStore.SeedDefaults(db);   // M7 (§13): сид политик ролей при пустой role_access
 }
 
@@ -209,6 +255,8 @@ if (authMode != "none")
     app.UseAuthentication();   // M7: keycloak | test
     app.UseAuthorization();
 }
+if (ratePermitLimit > 0)
+    app.UseRateLimiter();   // S4: гвард публичных поверхностей (вебхуки/формы/согласования)
 app.UseStaticFiles();   // /editor/index.html — канвас MVP (ADR-0005)
 
 // M6.1 (§6): DevExtreme SPA-клиент /app — собранный client/dist (ADR-0007);
@@ -481,7 +529,8 @@ api.MapPost("/workflows/{id}/activate", async (HttpContext http, string id, Acti
 
 // 10-14. Запуски: старт (202 + runId, исполнение в фоне), статус, cancel, resume, креды
 // M7 (§13): запуск — право роли (canRunWorkflows) + блоки сценария в её доступе; UserId — из claims
-api.MapPost("/runs", async (HttpContext http, RunRequestDto dto, RunExecutor executor, IWorkflowRepository repo, RoleAccessStore roleAccess) =>
+api.MapPost("/runs", async (HttpContext http, RunRequestDto dto, RunExecutor executor, IWorkflowRepository repo,
+    IRunStore store, RoleAccessStore roleAccess) =>
 {
     var definition = await repo.GetAsync(dto.WorkflowId);
     if (definition is null)
@@ -510,9 +559,30 @@ api.MapPost("/runs", async (HttpContext http, RunRequestDto dto, RunExecutor exe
                 Params: dto.Params,
                 Environment: dto.Environment ?? activeEnvironment));
         }
-        catch
+        catch (Exception ex)
         {
-            // статус фиксируется в RunState; события уйдут через BroadcastingRunStore
+            // S5 (аудит 2026-12-29): исключение до первого SaveAsync оставляло run вечным 404 —
+            // 202 уже выдан, фиксируем терминальный Failed, чтобы runId не указывал в пустоту
+            try
+            {
+                await store.SaveAsync(new RunState
+                {
+                    RunId = runId,
+                    WorkflowId = definition.Id,
+                    WorkflowVersion = definition.Version,
+                    WorkflowName = definition.Metadata.Name,
+                    TenantId = dto.TenantId ?? "default",
+                    UserId = userId,
+                    Status = RunStatus.Failed,
+                    Error = $"запуск не начат: {ex.Message}",
+                    StartedAt = DateTimeOffset.UtcNow,
+                    FinishedAt = DateTimeOffset.UtcNow,
+                });
+            }
+            catch
+            {
+                // стор недоступен по той же причине — 202 останется без состояния
+            }
         }
     });
     return Results.Accepted($"/api/v1/runs/{runId}", new { runId, workflowId = dto.WorkflowId });
@@ -615,15 +685,15 @@ api.MapGet("/webhooks", async (IWorkflowRepository repo, WebhookRouteCache route
 {
     var routes = await ListWebhookRoutesAsync(repo, routesCache);
     return Results.Ok(routes);
-}).AllowAnonymous();
+}).AllowAnonymous().RequireRateLimiting("public-endpoints");   // S4
 
 api.MapMethods("/webhooks/{route}", [HttpMethods.Get, HttpMethods.Post, HttpMethods.Put, HttpMethods.Patch, HttpMethods.Delete],
     async (string route, HttpContext http, IWorkflowRepository repo, RunExecutor executor, RunCompletionWaiter waiters, WebhookRouteCache routesCache) =>
-    await ReceiveWebhookAsync(route, http, repo, executor, waiters, routesCache, test: false)).AllowAnonymous();
+    await ReceiveWebhookAsync(route, http, repo, executor, waiters, routesCache, test: false)).AllowAnonymous().RequireRateLimiting("public-endpoints");   // S4
 
 api.MapMethods("/webhooks/test/{route}", [HttpMethods.Get, HttpMethods.Post, HttpMethods.Put, HttpMethods.Patch, HttpMethods.Delete],
     async (string route, HttpContext http, IWorkflowRepository repo, RunExecutor executor, RunCompletionWaiter waiters, WebhookRouteCache routesCache) =>
-    await ReceiveWebhookAsync(route, http, repo, executor, waiters, routesCache, test: true)).AllowAnonymous();
+    await ReceiveWebhookAsync(route, http, repo, executor, waiters, routesCache, test: true)).AllowAnonymous().RequireRateLimiting("public-endpoints");   // S4
 
 // 15-17. Формы и согласования (§4.16, M2.4): динамические формы (single-use подписанные
 // токены) + карточки согласований (quorum) + внешние события WaitEvent.
@@ -661,7 +731,7 @@ api.MapGet("/forms/{workflowId}/{nodeId}", async (
         signature = ticket.Signature,
         submitUrl = $"/api/v1/forms/{workflowId}/{nodeId}",
     });
-}).AllowAnonymous();
+}).AllowAnonymous().RequireRateLimiting("public-endpoints");   // S4
 
 api.MapPost("/forms/{workflowId}/{nodeId}", async (
     string workflowId, string nodeId, JsonObject body,
@@ -702,7 +772,7 @@ api.MapPost("/forms/{workflowId}/{nodeId}", async (
         }
     });
     return Results.Accepted($"/api/v1/runs/{runId}", new { runId, workflowId });
-}).AllowAnonymous();
+}).AllowAnonymous().RequireRateLimiting("public-endpoints");   // S4
 
 api.MapGet("/approvals/{token}", async (string token, FlowForge.Blocks.IFormTicketStore forms) =>
 {
@@ -723,7 +793,7 @@ api.MapGet("/approvals/{token}", async (string token, FlowForge.Blocks.IFormTick
         ticket.ExpiresAt,
         used = ticket.Used,
     });
-}).AllowAnonymous();
+}).AllowAnonymous().RequireRateLimiting("public-endpoints");   // S4
 
 api.MapPost("/approvals/{token}", async (
     string token, JsonObject body, RunExecutor executor, FlowForge.Blocks.IFormTicketStore forms) =>
@@ -775,7 +845,7 @@ api.MapPost("/approvals/{token}", async (
     var state = await executor.ResumeAsync(ticket.RunId!, record);   // движок читает тикет
     await forms.ConsumeAsync(token);   // single-use: гасим после возобновления
     return Results.Ok(RunResponse.From(state));
-}).AllowAnonymous();
+}).AllowAnonymous().RequireRateLimiting("public-endpoints");   // S4
 
 api.MapPost("/runs/{id}/events", async (
     HttpContext http, string id, JsonObject body, RunExecutor executor, IRunStore store) =>
@@ -804,8 +874,13 @@ api.MapPut("/credentials/{id}", async (HttpContext http, string id, CredentialDt
     var descriptor = await hub.UpsertAsync(id, dto.Kind, dto.Fields);
     return Results.Ok(new { descriptor.Id, descriptor.Kind, descriptor.UpdatedAt });
 });
-api.MapGet("/credentials", async (DbCredentialHub hub) =>
-    Results.Ok(await hub.ListAsync()));
+api.MapGet("/credentials", async (HttpContext http, DbCredentialHub hub, RoleAccessStore roleAccess) =>
+{
+    // (аудит low) RBAC-гвард чтения списка кредов — как у PUT: canManageCredentials
+    if (RbacUser.From(http) is { } user && !roleAccess.Capabilities(user.Roles).CanManageCredentials)
+        return Results.Json(new { error = "RBAC_CREDENTIALS_DENIED", message = "роль без права управления кредами" }, statusCode: 403);
+    return Results.Ok(await hub.ListAsync());
+});
 
 // M7 (§13, ADR-0008): админ-поверхность — роли/доступы к блокам, каталог групп, настройки.
 // Потребляется Admin Panel (admin/) и /auth/whoami. Прод: политика AdminOnly (роль admin);
@@ -813,8 +888,17 @@ api.MapGet("/credentials", async (DbCredentialHub hub) =>
 RbacAdminEndpoints.Map(api, app.Services.GetRequiredService<RoleAccessStore>(), authMode, config,
     app.Services.GetRequiredService<DbFormTicketStore>());   // follow-up D: storage форм в /admin/settings
 
-app.MapHub<RunsHub>(RunsHub.Route);   // чаты: /hubs/chat — в FlowForge.ChatGateway
-app.MapHub<AgentHub>(AgentHub.Route);   // DeviceAgent reverse-tunnel (§8, M4.2)
+var runsHub = app.MapHub<RunsHub>(RunsHub.Route);   // чаты: /hubs/chat — в FlowForge.ChatGateway
+var agentHub = app.MapHub<AgentHub>(AgentHub.Route);   // DeviceAgent reverse-tunnel (§8, M4.2)
+if (authMode != "none")
+{
+    // K4/S3 (аудит 2026-12-29): хабы не должны быть анонимными в боевых режимах — раньше
+    // аноним регистрировался DeviceAgent'ом и перехватывал ExecuteCommand (печать/скан/USB),
+    // и подписывался на события любых запусков (runId публичен в URL вебхуков).
+    // none — dev-паритет M0–M6; видимость run'а дополнительно проверяется в RunsHub.Subscribe.
+    runsHub.RequireAuthorization();
+    agentHub.RequireAuthorization();
+}
 
 // M3.4 (§8): чаты — в сервисе FlowForge.ChatGateway; движок работает через
 // контракты SDK (HttpChatSessionStore/HttpChatNotifier). Внутренняя поверхность:
