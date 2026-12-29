@@ -18,8 +18,11 @@ public sealed class EffectJournalOutboxMiddleware(IEffectJournal journal) : IBlo
         try
         {
             var result = await next(ctx, ct);
-            if (result.ExternalId is { Length: > 0 })
-                await journal.CompleteAsync(intentId, result.ExternalId, ct);
+            // B4-полный (аудит 2026-12-29): payload результата — в outbox-запись: при
+            // крэше «эффект завершён, состояние не сохранено» resume восстановит выходы
+            // узла из журнала и не переисполнит эффект (reconcile в RunExecutor.ResumeAsync)
+            await journal.CompleteWithResultAsync(
+                intentId, result.ExternalId, BlockResultJson.Serialize(result), ct);
             return result;
         }
         catch (Exception ex)

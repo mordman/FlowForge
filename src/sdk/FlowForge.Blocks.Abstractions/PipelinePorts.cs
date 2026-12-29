@@ -42,12 +42,24 @@ public sealed record IdempotencyRecord(
     DateTimeOffset CreatedAt,
     DateTimeOffset? ExpiresAt);
 
-/// <summary>Журнал эффектов (§9): intent до сайд-эффекта, externalId после.</summary>
+/// <summary>Журнал эффектов (§9): intent до сайд-эффекта, externalId после.
+/// B4-полный (аудит 2026-12-29): журнал стал читаемым outbox'ом — завершение эффекта
+/// пишет payload результата, resume читает записи для reconcile прерванных узлов.</summary>
 public interface IEffectJournal
 {
     Task<string> WriteIntentAsync(EffectIntent intent, CancellationToken ct);
     Task CompleteAsync(string intentId, string externalId, CancellationToken ct);
     Task FailAsync(string intentId, string errorCode, CancellationToken ct);
+
+    /// <summary>Завершение эффекта с payload результата (outbox): выходы узла
+    /// восстанавливаются из записи при resume после крэша «эффект есть — состояния нет».
+    /// Легаси-реализации без хранилища payload — базовая семантика (без reconcile).</summary>
+    Task CompleteWithResultAsync(string intentId, string? externalId, string resultJson, CancellationToken ct)
+        => CompleteAsync(intentId, externalId ?? "", ct);
+
+    /// <summary>Записи журнала по run'у (для reconcile при resume). Легаси-реализации — пусто.</summary>
+    Task<IReadOnlyList<EffectRecord>> GetByRunAsync(string runId, CancellationToken ct)
+        => Task.FromResult<IReadOnlyList<EffectRecord>>([]);
 }
 
 public sealed record EffectIntent(
@@ -57,6 +69,19 @@ public sealed record EffectIntent(
     string TenantId,
     string IdempotencyKey,
     string Description);
+
+/// <summary>Запись журнала эффектов (B4-полный): результат — сериализованный BlockResult.</summary>
+public sealed record EffectRecord(
+    string Id,
+    string RunId,
+    string BlockId,
+    string BlockType,
+    string IdempotencyKey,
+    string Status,             // pending | completed | failed
+    string? ExternalId,
+    string? ResultJson,
+    DateTimeOffset WrittenAt,
+    DateTimeOffset? CompletedAt);
 
 /// <summary>Неизменяемый аудит-след (§11.7): аудируются success/failure/denial любого выхода.</summary>
 public interface IAuditSink
