@@ -296,6 +296,9 @@ public sealed class EffectJournalEntity
     public string Status { get; set; } = "pending";
     public string? ExternalId { get; set; }
     public string? ErrorCode { get; set; }
+    /// <summary>B4-полный (аудит 2026-12-29): outbox-payload — сериализованный BlockResult
+    /// (BlockResultJson), для reconcile прерванных узлов при resume.</summary>
+    public string? ResultJson { get; set; }
     public DateTime WrittenAt { get; set; }
     public DateTime? CompletedAt { get; set; }
 }

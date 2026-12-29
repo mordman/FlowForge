@@ -73,6 +73,7 @@ CREATE TABLE effect_journal (
     "Status" text NOT NULL,
     "ExternalId" text,
     "ErrorCode" text,
+    "ResultJson" text,
     "WrittenAt" timestamp with time zone NOT NULL,
     "CompletedAt" timestamp with time zone,
     CONSTRAINT "PK_effect_journal" PRIMARY KEY ("Id")
@@ -302,5 +303,4 @@ CREATE INDEX "IX_workflow_versions_TenantId" ON workflow_versions ("TenantId");
 
 
 CREATE INDEX "IX_workflows_TenantId" ON workflows ("TenantId");
-
 
