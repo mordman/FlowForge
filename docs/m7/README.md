@@ -1,8 +1,9 @@
 # M7 — Аутентификация, RBAC §13 и панель управления (отчёт этапа)
 
-> Отчёт этапа M7 и плана исправлений по его итогам. История поставки — PR #48–#56.
+> Отчёт этапа M7 и плана исправлений по его итогам. История поставки — PR #48–#57.
 > Ревью-документы этапа: `code-review-2026-12-28.md`, `security-fixes-2026-12-28.md`,
-> `perf-fixes-2026-12-28.md`, `followups-2026-12-28.md` — этот README связывает их в целое.
+> `perf-fixes-2026-12-28.md`, `followups-2026-12-28.md`, `db15-migrations-2026-12-29.md` —
+> этот README связывает их в целое.
 
 ## Состав этапа (§13 ТЗ + delivery M6.2/M7)
 
@@ -15,6 +16,7 @@
 | Keycloak-стенд | compose-профиль `security` + realm-экспорт (5 ролей, клиенты, сервисная учётка) | PR #55 |
 | Тикеты форм/согласований | persist в `form_tickets` (DbFormTicketStore, ADR-0009): рестарт Gateway не теряет открытые карточки | PR #56 |
 | Инвалидация RBAC-кеша | «pub/sub» через БД-эпоху MAX(UpdatedAt) + опрос 5 c (ADR-0009): сходимость реплик ≤5 c | PR #56 |
+| Миграции прод-БД (DB-15 §4.14) | `Migrations/002_m7_rbac_forms_pg.sql` — идемпотентный DDL `role_access` + `form_tickets` для существующих PG-БД (созданных до M7 / до follow-up D) | PR #57 |
 
 ## План исправлений по ревью — статус
 
@@ -26,7 +28,8 @@
 | Follow-up A (безопасность) | H2 секрет `/internal`, H3 тенант/видимость запусков, H4 azp-allowlist, M8 capability-гварды, M9 прод-предупреждения | #53 | ✅ в main |
 | Follow-up B (производительность) | M1 try/catch вебхуков, M2 событийное ожидание (RunCompletionWaiter), M3 SQL-пагинация `/runs`, M4 кеш маршрутов, M5 TTL RBAC-кеша | #54 | ✅ в main |
 | Follow-up C (доставка панели + стенд) | C2 React-клиент панели; Keycloak в compose + realm-экспорт; ADR-0008; admin/README.md; отчёт этапа; CI admin/client; FormsSecret fail-fast; realm-роли пользователей в KeycloakAdminClient | #55 | ✅ в main |
-| **Follow-up D (очередь «Осталось»)** | формы в БД (form_tickets, M6); pub/sub-инвалидация кеша политик через БД-эпоху (M7+) | **#56 (этот)** | ✅ |
+| **Follow-up D (очередь «Осталось»)** | формы в БД (form_tickets, M6); pub/sub-инвалидация кеша политик через БД-эпоху (M7+) | **#56** | ✅ |
+| DB-15 (§4.14) | миграционные SQL-скрипты для существующих прод-БД (EnsureCreated новых таблиц не добавляет) | **#57** | ✅ |
 | Осталось (вне M7) | независимый аудит (пункт 7 плана — отложен) | — | 📋 follow-up |
 
 ## Follow-up D — что в PR #56 (ADR-0009)
@@ -69,6 +72,20 @@
 6. **CI**: джоба `admin-client` (npm ci → tsc → vitest → vite build); AGENTS.md —
    санити-строка о поставке панели (dotnet + npm, отдельные CI-шаги).
 
+## DB-15 — что в PR #57
+
+1. **`Migrations/002_m7_rbac_forms_pg.sql`** — идемпотентный инкремент для существующих
+   прод-БД PostgreSQL: `role_access` (M7 §13) + `form_tickets` (M6 §4.16, ADR-0009) +
+   индексы `IX_form_tickets_*`, каждый DDL под `IF NOT EXISTS`; тела таблиц байт-в-байт из
+   артефакта `001_initial_pg.sql`. `EnsureCreated` полную схему создаёт только в пустой БД —
+   легаси-БД до M7/до follow-up D оставались в fallback-режимах (storage/formsStorage).
+2. **`Migrations/README.md`** — применение (psql / блок `DB.DbMigration`: scriptsFolder,
+   dryRun, журнал `schema_migrations`), проверка после (storage=db, formsStorage=db),
+   рестарт Gateway, конвенция следующих миграций (001 перегенерация + 00N-инкремент +
+   обновление тестов дрифт-гварда).
+3. **Тесты** (`MigrationTests.cs`): дрифт-гвард 002 против артефакта 001 + семантика
+   восстановления db-режима на легаси-схеме. Отчёт — `db15-migrations-2026-12-29.md`.
+
 ## Чек-лист приёмки (§18 применительно к M7)
 
 - [x] Роли §13 определены и сидируются: admin/developer/integrator/analyst/viewer (`role_access`, `RoleAccessStore.SeedDefaults`)
@@ -80,8 +97,9 @@
 - [x] FormsSecret: Production без секрета не стартует (fail-fast), dev-стенд без изменений
 - [x] Формы/согласования persist в БД: form_tickets + DbFormTicketStore (PR #56, ADR-0009) — рестарт Gateway не теряет открытые карточки; легаси-БД — in-memory fallback
 - [x] Pub/sub-инвалидация кеша политик между репликами: БД-эпоха MAX(UpdatedAt) + опрос 5 c (PR #56, ADR-0009); TTL 30 c — страховка
+- [x] Миграции для существующих прод-БД (DB-15 §4.14): `002_m7_rbac_forms_pg.sql` — идемпотентный DDL `role_access`/`form_tickets`, тела дрифт-гвардятся тестом; применение — psql или блок `DB.DbMigration`, конвенция — `Migrations/README.md` (PR #57)
 
-## Допущения и ограничения (зафиксировано)
+## Допущения и ограничения (зафиксированы)
 
 - **Realm-экспорт — dev-стенд**: секреты `dev-only`/`dev-admin-secret` не для прода;
   прод-конфиг Keycloak — в конфигурации поставки, вне репо (§13: секреты не в DSL/логах).
@@ -95,4 +113,6 @@
   у сценария в модели нет — тенант-шеринг задокументирован в security-fixes (PR #53).
 - **Панель не пишет `role_access` напрямую** — только через Gateway (ADR-0008, инвариант).
 - **Миграционные SQL-скрипты для существующих прод-БД** (EnsureCreated новых таблиц не
-  добавляет) — очередь блока DB-15 (§4.14), задокументировано в followups-2026-12-28.md.
+  добавляет) — поставлены (DB-15, §4.14): `Migrations/002_m7_rbac_forms_pg.sql` —
+  идемпотентный DDL role_access/form_tickets; применение и конвенция —
+  `Migrations/README.md` (PR #57, отчёт db15-migrations-2026-12-29.md).
