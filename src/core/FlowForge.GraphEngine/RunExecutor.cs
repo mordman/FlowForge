@@ -54,7 +54,8 @@ public sealed class RunExecutor(
             state.SetNode(node.Id, NodeRunState.PendingState(node.Id));
 
         var rc = new RunContext(graph, state, SeedVars(workflow), options, depth: depth,
-            maxConcurrency: Math.Max(1, workflow.Settings.MaxConcurrency));
+            maxConcurrency: Math.Max(1, workflow.Settings.MaxConcurrency),
+            executionTimeoutMs: workflow.Settings.ExecutionTimeoutMs);
         SeedTriggers(graph, rc, options);
 
         await RunWavesAsync(rc, ct);
@@ -84,13 +85,16 @@ public sealed class RunExecutor(
         if (state.Status is not (RunStatus.Failed or RunStatus.Paused or RunStatus.Cancelled))
             throw new InvalidOperationException($"Run {runId} в статусе {state.Status} — resume недоступен");
 
-        var definition = await workflowRepository.GetAsync(state.WorkflowId, null, ct)
+        // S7 (аудит 2026-12-29): resume пиннит версию сценария, с которой run стартовал, —
+        // иначе активация успеет переключить CurrentVersion и граф сместится под запущенный run
+        var definition = await workflowRepository.GetAsync(state.WorkflowId, state.WorkflowVersion, ct)
             ?? throw new KeyNotFoundException($"Сценарий {state.WorkflowId} не найден (нужен IWorkflowRepository)");
         var graph = new WorkflowGraph(definition.Nodes, definition.Edges, definition.Groups);
         graph.ValidateBlocks(registry, definition.Id);
 
         var rc = new RunContext(graph, state, SeedVars(definition), RunOptions.Default, depth: 0,
-            maxConcurrency: Math.Max(1, definition.Settings.MaxConcurrency))
+            maxConcurrency: Math.Max(1, definition.Settings.MaxConcurrency),
+            executionTimeoutMs: definition.Settings.ExecutionTimeoutMs)
         {
             Resumed = true,
         };
@@ -124,9 +128,14 @@ public sealed class RunExecutor(
             rc.State.Log("run.started", null, $"сценарий {rc.State.WorkflowId} v{rc.State.WorkflowVersion}");
         await runStore.SaveAsync(rc.State, ct);
 
+        // S8 (аудит 2026-12-29): executionTimeoutMs (§1.6) — наконец enforcement: linked CTS
+        // обрывает run по таймауту сценария (раньше поле парсилось, но не применялось)
+        using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeoutCts.CancelAfter(TimeSpan.FromMilliseconds(Math.Max(1_000, rc.ExecutionTimeoutMs)));
+
         try
         {
-            await ExecuteWavesAsync(rc, ct);
+            await ExecuteWavesAsync(rc, timeoutCts.Token);
             rc.State.Status = RunStatus.Succeeded;
             rc.State.FinishedAt = DateTimeOffset.UtcNow;
             rc.State.Log("run.succeeded", null, $"узлов: {rc.Graph.Nodes.Count}");
@@ -136,6 +145,15 @@ public sealed class RunExecutor(
             rc.State.Status = RunStatus.Cancelled;
             rc.State.FinishedAt = DateTimeOffset.UtcNow;
             rc.State.Log("run.cancelled", null, "отмена по запросу");
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            // S8: таймаут сценария, а не отмена — фиксируем Failed с явной причиной
+            rc.State.Status = RunStatus.Failed;
+            rc.State.Error = $"executionTimeoutMs={rc.ExecutionTimeoutMs} превышен — run прерван";
+            rc.State.FinishedAt = DateTimeOffset.UtcNow;
+            rc.State.Log("run.failed", null, rc.State.Error);
+            await RunCompensationsAsync(rc, CancellationToken.None);   // §9 M5.2c: сага-откат
         }
         catch (RunPausedException)
         {
@@ -373,6 +391,10 @@ public sealed class RunExecutor(
             }
 
             DispatchOutputs(rc, def, outputs);
+
+            // B4 (аудит 2026-12-29): durable-состояние фиксируется после каждого узла (не только
+            // волны) — крэш в середине волны не переисполняет успешные узлы при resume
+            await SaveStateAsync(rc, ct);
         }
         catch (RunPausedException)
         {
@@ -389,7 +411,28 @@ public sealed class RunExecutor(
             rc.State.Log("node.failed", nodeId, ex.Message);
 
             if (!DispatchFailure(rc, def))
+            {
+                await SaveStateAsync(rc, CancellationToken.None);   // B4: фиксация неудачи узла
                 throw;
+            }
+        }
+    }
+
+    /// <summary>B4 (аудит 2026-12-29): сохранение состояния после каждого узла (не только волны) —
+    /// крэш в середине волны не переисполняет успешные узлы при resume. Сериализация семафором:
+    /// параллельные узлы волны не звут DbRunStore (EF) одновременно.</summary>
+    private async Task SaveStateAsync(RunContext rc, CancellationToken ct)
+    {
+        if (rc.Control is not { } control)
+            return;
+        await control.SaveGate.WaitAsync(ct);
+        try
+        {
+            await runStore.SaveAsync(rc.State, ct);
+        }
+        finally
+        {
+            control.SaveGate.Release();
         }
     }
 
@@ -1125,6 +1168,9 @@ public sealed class RunExecutor(
     {
         public volatile bool CancelRequested;
         public volatile bool PauseRequested;
+
+        /// <summary>B4 (аудит 2026-12-29): сериализация per-node сохранений состояния волны.</summary>
+        public readonly SemaphoreSlim SaveGate = new(1, 1);
     }
 
     private sealed record RegionResult(
@@ -1137,7 +1183,8 @@ public sealed class RunExecutor(
         VariableScope vars,
         RunOptions options,
         int depth,
-        int maxConcurrency)
+        int maxConcurrency,
+        int executionTimeoutMs)
     {
         private readonly Dictionary<string, List<NodeBuffer>> _buffers = [];
 
@@ -1147,12 +1194,14 @@ public sealed class RunExecutor(
         public RunOptions Options { get; } = options;
         public int Depth { get; } = depth;
         public int MaxConcurrency { get; } = maxConcurrency;
+        /// <summary>S8: executionTimeoutMs сценария — enforcement в RunWavesAsync.</summary>
+        public int ExecutionTimeoutMs { get; } = executionTimeoutMs;
         public RunControl? Control { get; set; }
         public HashSet<string>? Subset { get; private set; }
         public bool Resumed { get; init; }
         private Dictionary<string, JsonObject> NodeOutputs { get; set; } = [];
 
-        public RunContext ForRegion(HashSet<string> subset) => new(Graph, State, Vars, Options, Depth, MaxConcurrency)
+        public RunContext ForRegion(HashSet<string> subset) => new(Graph, State, Vars, Options, Depth, MaxConcurrency, ExecutionTimeoutMs)
         {
             Subset = subset,
             Control = Control,

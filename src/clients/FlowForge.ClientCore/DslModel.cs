@@ -21,6 +21,10 @@ public sealed class CanvasNode
     public bool? Checkpoint { get; set; }
     public string? IdempotencyKey { get; set; }
     public string? Group { get; set; }
+    public string? Notes { get; set; }
+
+    /// <summary>B11: node-политики — raw-JSON, переносятся в ToDsl без потерь.</summary>
+    public JsonElement? Policies { get; set; }
 
     public string TitleOrId => string.IsNullOrEmpty(Title) ? Id : Title!;
 }
@@ -31,6 +35,9 @@ public sealed class CanvasEdge
     public string To { get; set; } = "";
     public string Type { get; set; } = "data";
     public string? Condition { get; set; }
+
+    /// <summary>B11: выражение ребра при condition=expression.</summary>
+    public string? Expr { get; set; }
 }
 
 public sealed class CanvasModel
@@ -41,6 +48,10 @@ public sealed class CanvasModel
     public List<CanvasNode> Nodes { get; set; } = [];
     public List<CanvasEdge> Edges { get; set; } = [];
     public List<VisualGroup> VisualGroups { get; set; } = [];
+
+    /// <summary>B11 (аудит 2026-12-29): исходный DSL — корневые секции (params/vars/settings/
+    /// environments/eventHandlers, groups, описание, layout) переносятся в ToDsl без потерь.</summary>
+    public WorkflowDsl? Source { get; set; }
 
     public CanvasNode? Find(string id) => Nodes.FirstOrDefault(n => n.Id == id);
 }
@@ -70,19 +81,35 @@ public static class DslModel
                 MissingBranchPolicy = n.MissingBranchPolicy,
                 ExecuteOnce = n.ExecuteOnce, Checkpoint = n.Checkpoint,
                 IdempotencyKey = n.IdempotencyKey, Group = n.Group,
+                Notes = n.Notes, Policies = n.Policies,
             });
         }
         foreach (var e in dsl.Graph?.Edges ?? [])
-            model.Edges.Add(new CanvasEdge { From = e.From, To = e.To, Type = e.Type ?? "data", Condition = e.Condition });
+            model.Edges.Add(new CanvasEdge { From = e.From, To = e.To, Type = e.Type ?? "data", Condition = e.Condition, Expr = e.Expr });
+        model.Source = dsl;   // B11: корневые секции переживут сохранение
         return model;
     }
 
     public static WorkflowDsl ToDsl(CanvasModel model)
     {
+        // B11 (аудит 2026-12-29): корневые секции исходного DSL (params/vars/settings/environments/
+        // eventHandlers), graph.groups и описание канвас не редактирует — переносим без потерь
+        // (раньше ToDsl собирал только schemaVersion+metadata+graph+layout и терял остальное).
+        var source = model.Source;
         var dsl = new WorkflowDsl
         {
-            Metadata = new WorkflowMetadata { Id = model.WorkflowId, Name = model.Name, Version = model.Version },
-            Graph = new WorkflowGraph(),
+            SchemaVersion = source?.SchemaVersion ?? "1.0",
+            Metadata = new WorkflowMetadata
+            {
+                Id = model.WorkflowId, Name = model.Name, Version = model.Version,
+                Description = source?.Metadata?.Description,
+            },
+            Graph = new WorkflowGraph { Groups = source?.Graph?.Groups },
+            Params = source?.Params,
+            Vars = source?.Vars,
+            Settings = source?.Settings,
+            Environments = source?.Environments,
+            EventHandlers = source?.EventHandlers,
         };
         foreach (var n in model.Nodes)
         {
@@ -94,6 +121,7 @@ public static class DslModel
                 MissingBranchPolicy = n.MissingBranchPolicy,
                 ExecuteOnce = n.ExecuteOnce, Checkpoint = n.Checkpoint,
                 IdempotencyKey = n.IdempotencyKey, Group = n.Group,
+                Notes = n.Notes, Policies = n.Policies,
             });
         }
         foreach (var e in model.Edges)
@@ -103,10 +131,13 @@ public static class DslModel
                 From = e.From, To = e.To,
                 Type = e.Type == "data" ? null : e.Type,
                 Condition = e.Condition,
+                Expr = e.Expr,
             });
         }
         if (model.VisualGroups.Count > 0)
             dsl.Layout = new WorkflowLayout { VisualGroups = model.VisualGroups };
+        else if (source?.Layout is { } layout)
+            dsl.Layout = layout;
         return dsl;
     }
 

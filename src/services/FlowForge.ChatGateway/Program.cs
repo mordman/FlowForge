@@ -15,7 +15,16 @@ builder.Services.AddSingleton<FlowForge.Blocks.IChatSessionStore, InMemoryChatSe
 builder.Services.AddSingleton<FlowForge.Blocks.IChatNotifier, SignalRChatNotifier>();
 builder.Services.AddSingleton<GatewayForwarder>();
 
+// B8 (аудит 2026-12-29): /internal/* — сервисный токен платформы (симметрично H2 в Gateway):
+// X-Internal-Token из Authentication:InternalSharedSecret; HttpChatStores шлёт его сам.
+// Прод без секрета — fail-fast (аноним не должен читать историю чатов и инжектить сообщения).
+var internalSecret = builder.Configuration["Authentication:InternalSharedSecret"];
+
 var app = builder.Build();
+
+if (app.Environment.IsProduction() && string.IsNullOrWhiteSpace(internalSecret))
+    throw new InvalidOperationException(
+        "FlowForge: Authentication:InternalSharedSecret не задан в Production — /internal/* чатов обязан быть закрыт сервисным токеном Gateway (B8, аудит 2026-12-29)");
 
 app.MapHub<ChatHub>(ChatHub.Route);
 
@@ -92,8 +101,10 @@ app.MapGet("/widget", () => Results.Text(
 
 // internal-поверхность для движка (Gateway → ChatGateway, контракты SDK §8)
 app.MapPost("/internal/sessions", async (
-    JsonObject body, FlowForge.Blocks.IChatSessionStore chats) =>
+    HttpContext http, JsonObject body, FlowForge.Blocks.IChatSessionStore chats) =>
 {
+    if (InternalGuard(http, internalSecret) is { } denied)   // B8: сервисный токен
+        return denied;
     var session = await chats.CreateSessionAsync(
         body["workflowId"]?.ToString() ?? "",
         body["nodeId"]?.ToString() ?? "",
@@ -102,8 +113,10 @@ app.MapPost("/internal/sessions", async (
 });
 
 app.MapGet("/internal/sessions/{sessionId}", async (
-    string sessionId, FlowForge.Blocks.IChatSessionStore chats) =>
+    HttpContext http, string sessionId, FlowForge.Blocks.IChatSessionStore chats) =>
 {
+    if (InternalGuard(http, internalSecret) is { } denied)   // B8: сервисный токен
+        return denied;
     var session = await chats.GetAsync(sessionId);
     return session is null
         ? Results.NotFound(new { error = $"чат-сессия {sessionId} не найдена" })
@@ -111,8 +124,10 @@ app.MapGet("/internal/sessions/{sessionId}", async (
 });
 
 app.MapGet("/internal/sessions/{sessionId}/history", async (
-    string sessionId, FlowForge.Blocks.IChatSessionStore chats) =>
+    HttpContext http, string sessionId, FlowForge.Blocks.IChatSessionStore chats) =>
 {
+    if (InternalGuard(http, internalSecret) is { } denied)   // B8: сервисный токен
+        return denied;
     try
     {
         return Results.Ok(new
@@ -128,8 +143,10 @@ app.MapGet("/internal/sessions/{sessionId}/history", async (
 });
 
 app.MapPost("/internal/sessions/{sessionId}/messages", async (
-    string sessionId, JsonObject body, FlowForge.Blocks.IChatSessionStore chats) =>
+    HttpContext http, string sessionId, JsonObject body, FlowForge.Blocks.IChatSessionStore chats) =>
 {
+    if (InternalGuard(http, internalSecret) is { } denied)   // B8: сервисный токен
+        return denied;
     if (await chats.GetAsync(sessionId) is null)
         return Results.NotFound(new { error = $"чат-сессия {sessionId} не найдена" });
     await chats.AppendAsync(sessionId, new FlowForge.Blocks.ChatMessage(
@@ -141,9 +158,11 @@ app.MapPost("/internal/sessions/{sessionId}/messages", async (
 });
 
 app.MapPost("/internal/sessions/{sessionId}/notify", async (
-    string sessionId, JsonObject body,
+    HttpContext http, string sessionId, JsonObject body,
     FlowForge.Blocks.IChatSessionStore chats, FlowForge.Blocks.IChatNotifier notifier) =>
 {
+    if (InternalGuard(http, internalSecret) is { } denied)   // B8: сервисный токен
+        return denied;
     if (await chats.GetAsync(sessionId) is null)
         return Results.NotFound(new { error = $"чат-сессия {sessionId} не найдена" });
     await notifier.PublishAsync(sessionId, new FlowForge.Blocks.ChatMessage(
@@ -162,5 +181,25 @@ app.MapGet("/healthz", () => Results.Ok(new
 }));
 
 await app.RunAsync();
+
+// B8 (аудит 2026-12-29): симметричный гвард сервисного токена (как H2 в Gateway Program.cs)
+static IResult? InternalGuard(HttpContext http, string? secret)
+{
+    if (string.IsNullOrWhiteSpace(secret))
+        return null;   // dev-паритет (прод без секрета — fail-fast на старте выше)
+    var provided = http.Request.Headers["X-Internal-Token"].FirstOrDefault();
+    if (string.IsNullOrWhiteSpace(provided) || !FixedTimeEquals(provided, secret))
+        return Results.Json(new
+        {
+            error = "INTERNAL_UNAUTHORIZED",
+            message = "требуется верный заголовок X-Internal-Token (Authentication:InternalSharedSecret)",
+        }, statusCode: 401);
+    return null;
+}
+
+static bool FixedTimeEquals(string a, string b)
+    => System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(
+        System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(a)),
+        System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(b)));
 
 public partial class Program { }

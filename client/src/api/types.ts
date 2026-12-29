@@ -38,9 +38,12 @@ export interface WorkflowDsl {
   vars?: unknown;
   settings?: unknown;
   environments?: Record<string, unknown>;
+  // B11 (аудит 2026-12-29): секция правил событий §2 — переносится редактором без потерь
+  eventHandlers?: unknown;
   graph: {
     nodes: DslNode[];
     edges: DslEdge[];
+    groups?: unknown;
   };
   layout?: { visualGroups?: VisualGroup[] };
 }
@@ -62,6 +65,8 @@ export interface DslNode {
   idempotencyKey?: string;
   group?: string;
   notes?: string;
+  /** B11: node-политики (timeout/retry/circuit-breaker) — переносятся редактором без потерь */
+  policies?: unknown;
 }
 
 export interface DslEdge {

@@ -118,11 +118,17 @@ public sealed class DbFormTicketStore(
             FormTicket? consumed = null;
             if (await TryDbAsync(async db =>
             {
-                var row = await db.FormTickets.FirstOrDefaultAsync(t => t.Token == token, ct);
+                // S16 (аудит 2026-12-29): атомарный single-use consume — UPDATE … WHERE Used=false:
+                // гонка между репликами больше не возвращает один и тот же тикет дважды
+                var claimed = await db.FormTickets
+                    .Where(t => t.Token == token && !t.Used)
+                    .ExecuteUpdateAsync(setters => setters.SetProperty(t => t.Used, true), ct);
+                if (claimed == 0)
+                    return;   // не найден либо уже погашен (single-use) → null
+                var row = await db.FormTickets.AsNoTracking()
+                    .FirstOrDefaultAsync(t => t.Token == token, ct);
                 if (row is null)
-                    return;   // не найден → null (как InMemory)
-                row.Used = true;
-                await db.SaveChangesAsync(ct);
+                    return;
                 consumed = FromRow(row);
             }, ct))
                 return consumed;

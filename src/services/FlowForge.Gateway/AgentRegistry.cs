@@ -50,6 +50,13 @@ public sealed class AgentRegistry
         }
     }
 
+    /// <summary>K4 (аудит 2026-12-29): есть ли живая регистрация связи — Result команд
+    /// принимается только от зарегистрированных агентов.</summary>
+    public bool IsRegistered(string connectionId)
+    {
+        lock (_lock) return _byConnection.ContainsKey(connectionId);
+    }
+
     /// <summary>Живые агенты (heartbeat в пределах TTL).</summary>
     public IReadOnlyList<AgentRoute> ListLive()
     {

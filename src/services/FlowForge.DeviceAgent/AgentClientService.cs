@@ -20,8 +20,21 @@ public sealed class AgentClientService(
             ?? $"agent-{Environment.MachineName.ToLowerInvariant()}";
         var location = config["FlowForge:Location"] ?? "default";
 
+        // K4 (аудит 2026-12-29): хаб агента больше не анонимный в keycloak/test —
+        // агент аутентифицируется JWT (FlowForge:AgentAccessToken → SignalR access_token,
+        // RequireAuthorization на хабе); в любом режиме регистрацию можно закрыть
+        // статическим токеном (FlowForge:AgentToken → ?agentToken=…, проверяется в Register).
+        var agentToken = config["FlowForge:AgentToken"];
+        var agentAccessToken = config["FlowForge:AgentAccessToken"];
+        if (!string.IsNullOrWhiteSpace(agentToken))
+            url += $"?agentToken={Uri.EscapeDataString(agentToken)}";
+
         var connection = new HubConnectionBuilder()
-            .WithUrl(url)
+            .WithUrl(url, options =>
+            {
+                if (!string.IsNullOrWhiteSpace(agentAccessToken))
+                    options.AccessTokenProvider = () => Task.FromResult<string?>(agentAccessToken);
+            })
             .WithAutomaticReconnect()
             .Build();
 

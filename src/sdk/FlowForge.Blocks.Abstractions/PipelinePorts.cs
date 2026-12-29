@@ -23,8 +23,15 @@ public sealed record BlockCheckpoint(
 public interface IIdempotencyStore
 {
     Task<IdempotencyRecord?> GetAsync(string key, CancellationToken ct);
+
     Task SetPendingAsync(string key, CancellationToken ct);
+
     Task SetSucceededAsync(string key, BlockResult result, CancellationToken ct);
+
+    /// <summary>B5 (аудит 2026-12-29): атомарный claim — «INSERT, если ключ свободен».
+    /// false — ключ уже занят (pending другого исполнителя либо succeeded). Реализации без
+    /// атомарности (фейки) могут оставить базовую семантику — всегда true (поведение до фикса).</summary>
+    Task<bool> TryClaimAsync(string key, CancellationToken ct) => Task.FromResult(true);
 }
 
 public sealed record IdempotencyRecord(

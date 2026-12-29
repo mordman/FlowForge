@@ -1,4 +1,5 @@
 // REST-клиент FlowForge (Gateway /api/v1). Base URL и токен — из настроек.
+import { clearToken } from '../state/settings';
 import type {
   BlockDescriptor, CredentialDescriptor, ExpressionEvaluateResult,
   RunsPage, RunResponse, RunSummary, WebhookRouteDto, WorkflowDsl, WorkflowListItem,
@@ -29,6 +30,12 @@ export class FlowForgeApi {
       throw new ApiError(0, 'network');
     }
     if (!response.ok) {
+      // B10 (аудит 2026-12-29): 401 — токен протух/отозван: вычищаем из хранилища и конфига,
+      // чтобы не слать его вечно и не держать украденный бессрочно
+      if (response.status === 401 && this.config.token) {
+        clearToken();
+        this.config.token = undefined;
+      }
       const text = await response.text().catch(() => '');
       throw new ApiError(response.status, text || `${response.status}`);
     }

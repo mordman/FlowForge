@@ -90,21 +90,39 @@ public sealed class SchedulerHostedService(
     {
         var expr = CronExpression.Parse(Normalize(schedule.Cron));
 
+        // S8 (аудит 2026-12-29): расписание считается в СВОЁМ часовом поясе (schedule.Timezone,
+        // IANA), а не в TimeZoneInfo.Local хоста — расписание «по Москве» и одинаково при
+        // любом TZ сервера. Неверный IANA-идентификатор — явная ошибка, а не тихий сдвиг.
+        var tz = ResolveTimeZone(schedule.Timezone);
+
         // первый расчёт
         if (schedule.NextFireAt is null)
-            return (false, expr.GetNextOccurrence(now - TimeSpan.FromMinutes(1), TimeZoneInfo.Local));
+            return (false, expr.GetNextOccurrence(now - TimeSpan.FromMinutes(1), tz));
 
         var next = new DateTimeOffset(schedule.NextFireAt.Value, TimeSpan.Zero);
         if (now < next)
             return (false, next);
 
-        var following = expr.GetNextOccurrence(now, TimeZoneInfo.Local);
+        var following = expr.GetNextOccurrence(now, tz);
         return schedule.Misfire switch
         {
             "skip" => (false, following),                                  // пропущенное теряем
             "fireAndProceed" => (true, following),                         // одно срабатывание
             _ => (true, following),                                        // catchUpOne (умолчание)
         };
+    }
+
+    private static TimeZoneInfo ResolveTimeZone(string? iana)
+    {
+        try
+        {
+            return string.IsNullOrWhiteSpace(iana) ? TimeZoneInfo.Local : TimeZoneInfo.FindSystemTimeZoneById(iana);
+        }
+        catch (TimeZoneNotFoundException)
+        {
+            throw new InvalidOperationException(
+                $"расписание: неизвестный часовой пояс «{iana}» (IANA-идентификатор, напр. Europe/Moscow)");
+        }
     }
 
     /// <summary>Cronos: 5 полей (мин час день месяц день-недели).</summary>
