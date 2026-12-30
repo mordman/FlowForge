@@ -59,19 +59,47 @@ public sealed class DefaultMqBrokerRouter : IMqBrokerRouter
                 $"MQ: брокер {kind} не зарегистрирован (kind = rabbit|kafka|mqtt|memory)");
 }
 
-/// <summary>RabbitMQ через RabbitMQ.Client 7 (async) (§4.12).</summary>
+/// <summary>RabbitMQ через RabbitMQ.Client 7 (async) (§4.12).
+/// (аудит low, issue #68): соединение — персистентное: раньше каждый publish/consume
+/// открывал и закрывал TCP+AMQP-хендшейк (брокер — синглтон DI, кеш живёт с процессом);
+/// AutomaticRecoveryEnabled восстанавливает соединение после сетевых сбоев
+/// (топология — AutomaticTopologyRecovery по умолчанию). Каналы дёшевы — по одному
+/// на операцию, как рекомендует RabbitMQ (соединение дорогое, канал лёгкий).</summary>
 public sealed class RabbitMqBroker(string host, int port, string username, string password) : IMqBroker
 {
+    private readonly ConnectionFactory _factory = new()
+    {
+        HostName = host,
+        Port = port,
+        UserName = username,
+        Password = password,
+        AutomaticRecoveryEnabled = true,   // реконнект при сбое сети — прозрачно для вызывающих
+    };
+    private readonly SemaphoreSlim _connectionLock = new(1, 1);
+    private IConnection? _connection;
+
+    /// <summary>Ленивое единственное соединение на процесс брокера; recovery держит его живым.</summary>
+    private async Task<IConnection> GetConnectionAsync(CancellationToken ct)
+    {
+        if (_connection is { } existing)
+            return existing;
+        await _connectionLock.WaitAsync(ct);
+        try
+        {
+            if (_connection is { } created)
+                return created;
+            _connection = await _factory.CreateConnectionAsync(ct);
+            return _connection;
+        }
+        finally
+        {
+            _connectionLock.Release();
+        }
+    }
+
     public async Task PublishAsync(MqMessage message, CancellationToken ct)
     {
-        var factory = new ConnectionFactory
-        {
-            HostName = host,
-            Port = port,
-            UserName = username,
-            Password = password,
-        };
-        await using var connection = await factory.CreateConnectionAsync(ct);
+        var connection = await GetConnectionAsync(ct);
         await using var channel = await connection.CreateChannelAsync(cancellationToken: ct);
         var properties = new BasicProperties();
         if (message.Headers.Count > 0)
@@ -89,16 +117,9 @@ public sealed class RabbitMqBroker(string host, int port, string username, strin
     public async Task<IReadOnlyList<MqMessage>> ConsumeAsync(
         string topic, string? queue, int maxMessages, int timeoutMs, CancellationToken ct)
     {
-        var factory = new ConnectionFactory
-        {
-            HostName = host,
-            Port = port,
-            UserName = username,
-            Password = password,
-        };
         var queueName = queue ?? topic;
         var result = new List<MqMessage>();
-        await using var connection = await factory.CreateConnectionAsync(ct);
+        var connection = await GetConnectionAsync(ct);
         await using var channel = await connection.CreateChannelAsync(cancellationToken: ct);
         var deadline = Environment.TickCount64 + timeoutMs;
         while (result.Count < maxMessages && Environment.TickCount64 < deadline)
