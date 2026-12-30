@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <!-- (аудит low, issue #67): Android-манифест отсутствовал — INTERNET не заявлялся явно,
+       cleartext http определялся системным девайс-дефолтом. Теперь: INTERNET заявлен,
+       cleartext запрещён глобально (usesCleartextTraffic=false + base-config сети),
+       http разрешён ТОЛЬКО loopback-хостам dev (network_security_config). -->
+  <uses-permission android:name="android.permission.INTERNET" />
+  <application
+      android:usesCleartextTraffic="false"
+      android:networkSecurityConfig="@xml/network_security_config" />
+</manifest>
