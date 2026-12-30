@@ -11,7 +11,7 @@
     "realm": [
       {
         "name": "admin",
-        "description": "Администратор платформы: все блоки, панель управления, политики ролей (§13)"
+        "description": "Администратор платформы: все блоки, политики ролей (§13)"
       },
       {
         "name": "developer",
@@ -35,7 +35,7 @@
     {
       "clientId": "flowforge-gateway",
       "name": "FlowForge Gateway / SPA (dev)",
-      "description": "Public-клиент SPA и dev-доступ к /api/v1 (JWT Bearer; azp из allowlist H4)",
+      "description": "Public-клиент SPA и dev-доступ к /api/v1 (JWT Bearer; azp из allowlist H4). DEV-realm: directAccessGrantsEnabled=true — только для входа curl/автотестов (password grant); в Production-export выключите",
       "enabled": true,
       "protocol": "openid-connect",
       "publicClient": true,
