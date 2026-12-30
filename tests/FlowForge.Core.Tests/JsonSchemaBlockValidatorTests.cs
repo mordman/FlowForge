@@ -24,7 +24,7 @@ public sealed class JsonSchemaBlockValidatorTests
           },
           "additionalProperties": false
         }
-        """).AsObject();
+        """!)‌.AsObject();
 
     /// <summary>Блок со схемой FakeSchema — только для тестов валидатора.</summary>
     private sealed class FakeBlock : IBlock
@@ -48,7 +48,7 @@ public sealed class JsonSchemaBlockValidatorTests
     {
         var outcome = await Validator(enforce: true).ValidateAsync(Ctx(JsonNode.Parse("""
             { "url": "https://example.org", "retries": 3, "method": "POST", "tags": ["a"] }
-            """).AsObject()), CancellationToken.None);
+            """!)‌.AsObject()), CancellationToken.None);
         Assert.True(outcome.Valid);
         Assert.Empty(outcome.Errors);
     }
@@ -58,7 +58,7 @@ public sealed class JsonSchemaBlockValidatorTests
     {
         var outcome = await Validator(enforce: true).ValidateAsync(Ctx(JsonNode.Parse("""
             { "url": "https://example.org" }
-            """).AsObject()), CancellationToken.None);
+            """!)‌.AsObject()), CancellationToken.None);
         Assert.False(outcome.Valid);
         Assert.Contains(outcome.Errors, e => e.Contains("retries"));
     }
@@ -68,7 +68,7 @@ public sealed class JsonSchemaBlockValidatorTests
     {
         var outcome = await Validator(enforce: true).ValidateAsync(Ctx(JsonNode.Parse("""
             { "url": "https://example.org", "retries": "3" }
-            """).AsObject()), CancellationToken.None);
+            """!)‌.AsObject()), CancellationToken.None);
         Assert.False(outcome.Valid);
         Assert.Contains(outcome.Errors, e => e.Contains("retries"));
     }
@@ -78,7 +78,7 @@ public sealed class JsonSchemaBlockValidatorTests
     {
         var outcome = await Validator(enforce: true).ValidateAsync(Ctx(JsonNode.Parse("""
             { "url": "https://example.org", "retries": 1, "method": "PATCH" }
-            """).AsObject()), CancellationToken.None);
+            """!)‌.AsObject()), CancellationToken.None);
         Assert.False(outcome.Valid);
         Assert.Contains(outcome.Errors, e => e.Contains("enum"));
     }
@@ -88,7 +88,7 @@ public sealed class JsonSchemaBlockValidatorTests
     {
         var outcome = await Validator(enforce: true).ValidateAsync(Ctx(JsonNode.Parse("""
             { "url": "https://example.org", "retries": 11, "tags": [] }
-            """).AsObject()), CancellationToken.None);
+            """!)‌.AsObject()), CancellationToken.None);
         Assert.False(outcome.Valid);
         Assert.Contains(outcome.Errors, e => e.Contains("maximum"));
         Assert.Contains(outcome.Errors, e => e.Contains("minItems"));
@@ -99,7 +99,7 @@ public sealed class JsonSchemaBlockValidatorTests
     {
         var outcome = await Validator(enforce: true).ValidateAsync(Ctx(JsonNode.Parse("""
             { "url": "https://example.org", "retries": 1, "nope": 42 }
-            """).AsObject()), CancellationToken.None);
+            """!)‌.AsObject()), CancellationToken.None);
         Assert.False(outcome.Valid);
         Assert.Contains(outcome.Errors, e => e.Contains("nope"));
     }
@@ -109,7 +109,7 @@ public sealed class JsonSchemaBlockValidatorTests
     {
         var outcome = await Validator(enforce: false).ValidateAsync(Ctx(JsonNode.Parse("""
             { "url": "https://example.org" }
-            """).AsObject()), CancellationToken.None);
+            """!)‌.AsObject()), CancellationToken.None);
         Assert.True(outcome.Valid);   // расхождение зафиксировано в лог, запуск не блокирован
     }
 
@@ -126,7 +126,7 @@ public sealed class JsonSchemaBlockValidatorTests
     {
         var outcome = await Validator(enforce: true).ValidateAsync(Ctx(JsonNode.Parse("""
             { "url": "https://example.org", "retries": 2, "timeoutMs": null }
-            """).AsObject()), CancellationToken.None);
+            """!)‌.AsObject()), CancellationToken.None);
         Assert.True(outcome.Valid);
         Assert.Empty(outcome.Errors);
     }
