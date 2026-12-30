@@ -11,7 +11,11 @@ namespace FlowForge.Core.Tests;
 /// </summary>
 public sealed class JsonSchemaBlockValidatorTests
 {
-    private static readonly JsonObject FakeSchema = JsonNode.Parse("""
+    /// <summary>Парсер тестовых JSON-литералов: без null-forgiving (as ?? throw) — чистый C#.</summary>
+    private static JsonObject J(string json)
+        => JsonNode.Parse(json) as JsonObject ?? throw new InvalidOperationException("bad test json");
+
+    private static readonly JsonObject FakeSchema = J("""
         {
           "type": "object",
           "required": ["url", "retries"],
@@ -24,7 +28,7 @@ public sealed class JsonSchemaBlockValidatorTests
           },
           "additionalProperties": false
         }
-        """!)‌.AsObject();
+        """);
 
     /// <summary>Блок со схемой FakeSchema — только для тестов валидатора.</summary>
     private sealed class FakeBlock : IBlock
@@ -46,9 +50,9 @@ public sealed class JsonSchemaBlockValidatorTests
     [Fact]
     public async Task Valid_config_passes_in_enforce_mode()
     {
-        var outcome = await Validator(enforce: true).ValidateAsync(Ctx(JsonNode.Parse("""
+        var outcome = await Validator(enforce: true).ValidateAsync(Ctx(J("""
             { "url": "https://example.org", "retries": 3, "method": "POST", "tags": ["a"] }
-            """!)‌.AsObject()), CancellationToken.None);
+            """)), CancellationToken.None);
         Assert.True(outcome.Valid);
         Assert.Empty(outcome.Errors);
     }
@@ -56,9 +60,9 @@ public sealed class JsonSchemaBlockValidatorTests
     [Fact]
     public async Task Missing_required_field_is_reported()
     {
-        var outcome = await Validator(enforce: true).ValidateAsync(Ctx(JsonNode.Parse("""
+        var outcome = await Validator(enforce: true).ValidateAsync(Ctx(J("""
             { "url": "https://example.org" }
-            """!)‌.AsObject()), CancellationToken.None);
+            """)), CancellationToken.None);
         Assert.False(outcome.Valid);
         Assert.Contains(outcome.Errors, e => e.Contains("retries"));
     }
@@ -66,9 +70,9 @@ public sealed class JsonSchemaBlockValidatorTests
     [Fact]
     public async Task Wrong_type_is_reported()
     {
-        var outcome = await Validator(enforce: true).ValidateAsync(Ctx(JsonNode.Parse("""
+        var outcome = await Validator(enforce: true).ValidateAsync(Ctx(J("""
             { "url": "https://example.org", "retries": "3" }
-            """!)‌.AsObject()), CancellationToken.None);
+            """)), CancellationToken.None);
         Assert.False(outcome.Valid);
         Assert.Contains(outcome.Errors, e => e.Contains("retries"));
     }
@@ -76,9 +80,9 @@ public sealed class JsonSchemaBlockValidatorTests
     [Fact]
     public async Task Enum_mismatch_is_reported()
     {
-        var outcome = await Validator(enforce: true).ValidateAsync(Ctx(JsonNode.Parse("""
+        var outcome = await Validator(enforce: true).ValidateAsync(Ctx(J("""
             { "url": "https://example.org", "retries": 1, "method": "PATCH" }
-            """!)‌.AsObject()), CancellationToken.None);
+            """)), CancellationToken.None);
         Assert.False(outcome.Valid);
         Assert.Contains(outcome.Errors, e => e.Contains("enum"));
     }
@@ -86,9 +90,9 @@ public sealed class JsonSchemaBlockValidatorTests
     [Fact]
     public async Task Bounds_and_items_are_reported()
     {
-        var outcome = await Validator(enforce: true).ValidateAsync(Ctx(JsonNode.Parse("""
+        var outcome = await Validator(enforce: true).ValidateAsync(Ctx(J("""
             { "url": "https://example.org", "retries": 11, "tags": [] }
-            """!)‌.AsObject()), CancellationToken.None);
+            """)), CancellationToken.None);
         Assert.False(outcome.Valid);
         Assert.Contains(outcome.Errors, e => e.Contains("maximum"));
         Assert.Contains(outcome.Errors, e => e.Contains("minItems"));
@@ -97,9 +101,9 @@ public sealed class JsonSchemaBlockValidatorTests
     [Fact]
     public async Task Additional_properties_false_flags_unknown_fields()
     {
-        var outcome = await Validator(enforce: true).ValidateAsync(Ctx(JsonNode.Parse("""
+        var outcome = await Validator(enforce: true).ValidateAsync(Ctx(J("""
             { "url": "https://example.org", "retries": 1, "nope": 42 }
-            """!)‌.AsObject()), CancellationToken.None);
+            """)), CancellationToken.None);
         Assert.False(outcome.Valid);
         Assert.Contains(outcome.Errors, e => e.Contains("nope"));
     }
@@ -107,9 +111,9 @@ public sealed class JsonSchemaBlockValidatorTests
     [Fact]
     public async Task Log_mode_does_not_block_the_run()
     {
-        var outcome = await Validator(enforce: false).ValidateAsync(Ctx(JsonNode.Parse("""
+        var outcome = await Validator(enforce: false).ValidateAsync(Ctx(J("""
             { "url": "https://example.org" }
-            """!)‌.AsObject()), CancellationToken.None);
+            """)), CancellationToken.None);
         Assert.True(outcome.Valid);   // расхождение зафиксировано в лог, запуск не блокирован
     }
 
@@ -124,9 +128,9 @@ public sealed class JsonSchemaBlockValidatorTests
     [Fact]
     public async Task Multi_type_field_accepts_null()
     {
-        var outcome = await Validator(enforce: true).ValidateAsync(Ctx(JsonNode.Parse("""
+        var outcome = await Validator(enforce: true).ValidateAsync(Ctx(J("""
             { "url": "https://example.org", "retries": 2, "timeoutMs": null }
-            """!)‌.AsObject()), CancellationToken.None);
+            """)), CancellationToken.None);
         Assert.True(outcome.Valid);
         Assert.Empty(outcome.Errors);
     }
