@@ -1,3 +1,4 @@
+using System.Net;
 using System.Security.Claims;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -10,8 +11,10 @@ using FlowForge.Gateway;
 using FlowForge.GraphEngine;
 using FlowForge.Persistence;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
 using Scalar.AspNetCore;
 
 // FlowForge.Gateway — co-host M1 (§8): REST /api/v1 (§14) + SignalR /hubs/runs + Scheduler TIM-01.
@@ -197,7 +200,39 @@ builder.Services.AddSingleton<RunCompletionWaiter>();   // Follow-up B (M2): о�
 builder.Services.AddSingleton<WebhookRouteCache>();    // Follow-up B (M4): кеш вебхук-маршрутов
 builder.Services.AddHostedService<SchedulerHostedService>();
 
+// S6 (аудит 2026-12-29): реальная JSON-Schema валидация входов/конфига блоков (§12-5) вместо
+// dev-заглушки AlwaysValidValidator. Режим FlowForge:BlockInputValidation = off | log | enforce:
+// log (дефолт) — расхождения схемы и конфига пишутся в лог, не останавливая запуск (безопасный
+// rollout: включить enforce после наблюдения); enforce — ValidationMiddleware даёт BlockValidationException.
+var blockInputValidation = (config["FlowForge:BlockInputValidation"] ?? "log").ToLowerInvariant();
+if (blockInputValidation is "log" or "enforce")
+    builder.Services.Replace(ServiceDescriptor.Singleton<FlowForge.Blocks.IBlockInputValidator>(sp =>
+        new JsonSchemaBlockValidator(
+            sp.GetRequiredService<BlockRegistry>(),
+            sp.GetRequiredService<ILogger<JsonSchemaBlockValidator>>(),
+            enforce: blockInputValidation == "enforce")));
+
+// (аудит low) ForwardedHeaders: за реверс-прокси (nginx/traefik) схема и клиентский IP без
+// X-Forwarded-* не видны — RateLimit по IP и генерация абсолютных URL учили бы адрес самого прокси.
+// Опция включается администратором (FlowForge:UseForwardedHeaders=true), когда сервис стоит за
+// балансировщиком; FlowForge:KnownProxies (CSV IP) ограничивает доверие (пусто — доверять любому
+// прокси: допустимо только в частной сети перед собственным балансировщиком).
+var useForwardedHeaders = bool.TryParse(config["FlowForge:UseForwardedHeaders"], out var fwd) && fwd;
+if (useForwardedHeaders)
+    builder.Services.Configure<ForwardedHeadersOptions>(o =>
+    {
+        o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+        o.KnownNetworks.Clear();
+        o.KnownProxies.Clear();
+        foreach (var ip in (config["FlowForge:KnownProxies"] ?? "").Split(
+                     ',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            if (IPAddress.TryParse(ip, out var proxy))
+                o.KnownProxies.Add(proxy);
+    });
+
 var app = builder.Build();
+if (useForwardedHeaders)
+    app.UseForwardedHeaders();   // первым в конвейере — до CORS/rate-limit (IP клиента) и auth
 app.MapOpenApi();   // GET /openapi/v1.json
 app.MapScalarApiReference();   // GET /scalar — интерактивная документация API (§18-10, ADR-0006)
 
@@ -273,7 +308,7 @@ if (Directory.Exists(clientDist))
        .ExcludeFromDescription();
 }
 
-// ── /api/v1 (§14): 14 эндпоинтов M1 + M6.0 + M7 (§13: гварды ролей) ───────────────────────────────
+// ── /api/v1 (§14): 14 эндпоинтов M1 + M6.0 + M7 (§13: гварды ролей) ───────────────────────
 
 var api = app.MapGroup("/api/v1").WithTags("FlowForge v1");
 if (authMode != "none")
@@ -554,7 +589,10 @@ api.MapPost("/runs", async (HttpContext http, RunRequestDto dto, RunExecutor exe
         {
             await executor.ExecuteAsync(definition, new RunOptions(
                 RunId: runId,
-                TenantId: dto.TenantId ?? "default",
+                // (аудит low) тенант запуска — серверный (FlowForge:TenantId), не из body: чтение
+                // запуска фильтруется серверным тенантом (H3 §13), TenantId из body позволял
+                // спуф-записи в произвольный тенант в none-режиме
+                TenantId: tenantId,
                 UserId: userId,
                 Params: dto.Params,
                 Environment: dto.Environment ?? activeEnvironment));
@@ -571,7 +609,7 @@ api.MapPost("/runs", async (HttpContext http, RunRequestDto dto, RunExecutor exe
                     WorkflowId = definition.Id,
                     WorkflowVersion = definition.Version,
                     WorkflowName = definition.Metadata.Name,
-                    TenantId = dto.TenantId ?? "default",
+                    TenantId = tenantId,   // (аудит low) S5-фиксация тоже в серверном тенанте
                     UserId = userId,
                     Status = RunStatus.Failed,
                     Error = $"запуск не начат: {ex.Message}",
