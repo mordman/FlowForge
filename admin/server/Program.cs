@@ -1,4 +1,7 @@
+using System.Globalization;
+using System.Net.Http;
 using System.Net.Http.Headers;
+using System.Text.Json;
 using FlowForge.AdminPanel;
 using Microsoft.AspNetCore.Authentication;
 
@@ -14,6 +17,7 @@ var config = builder.Configuration;
 
 var mode = config["AdminPanel:Mode"] ?? "none";   // none | keycloak
 var gatewayBase = (config["AdminPanel:Gateway"] ?? "http://localhost:5000").TrimEnd('/');
+var oidcAuthority = (config["AdminPanel:Keycloak:Authority"] ?? "").TrimEnd('/');
 
 builder.Services.AddHealthChecks();
 builder.Services.AddHttpClient();   // KeycloakAdminClient + прокси Gateway
@@ -34,6 +38,82 @@ if (mode == "keycloak")
         o.Cookie.SameSite = SameSiteMode.Lax;
         o.ExpireTimeSpan = TimeSpan.FromHours(8);
         o.LoginPath = "/admin/login";
+        // S13 (аудит 2026-12-29, issue #65): access-токен Keycloak живёт минуты, cookie — 8 ч:
+        // прокси /admin/api/gateway/** начинал отдавать 401 задолго до конца сессии. Обновляем
+        // access-токен по refresh_token, когда старый на исходе (за 2 минуты до истечения —
+        // пока ещё валиден, чтобы текущий запрос не словил 401). Обновлённые токены попадают
+        // в перевыпущенную cookie (UpdateTokenValue + ShouldRenew — паттерн MS «Refresh tokens
+        // in ASP.NET Core»). Роли принципала не пересобираются — как и до фикса, они живут
+        // сессией cookie; отзыв пользователя обрабатывается выходом/истечением сессии.
+        o.Events.OnValidatePrincipal = async ctx =>
+        {
+            var props = ctx.Properties;
+            var accessToken = props.GetTokenValue("access_token");
+            var refreshToken = props.GetTokenValue("refresh_token");
+            var expiresAt = TokenExpiresAt(props) ?? JwtExpiry(accessToken);
+            // токенов нет (не-OIDC вход) или время жизни неизвестно/не на исходе — не трогаем
+            if (accessToken is null || refreshToken is null
+                || expiresAt is null || expiresAt > DateTimeOffset.UtcNow.AddMinutes(2))
+                return;
+
+            var clientId = config["AdminPanel:Keycloak:ClientId"] ?? "flowforge-admin";
+            var clientSecret = config["AdminPanel:Keycloak:ClientSecret"];
+            var form = new Dictionary<string, string>
+            {
+                ["grant_type"] = "refresh_token",
+                ["client_id"] = clientId,
+                ["refresh_token"] = refreshToken,
+            };
+            if (!string.IsNullOrEmpty(clientSecret))
+                form["client_secret"] = clientSecret;
+
+            var client = ctx.HttpContext.RequestServices
+                .GetService<System.Net.Http.IHttpClientFactory>()?.CreateClient() ?? new HttpClient();
+            using var content = new FormUrlEncodedContent(form);
+            HttpResponseMessage response;
+            try
+            {
+                response = await client.PostAsync(
+                    oidcAuthority + "/protocol/openid-connect/token", content);
+            }
+            catch (Exception)
+            {
+                // недоступность Keycloak — трактуем как отказ обновления (ветка ниже)
+                response = new HttpResponseMessage(System.Net.HttpStatusCode.ServiceUnavailable);
+            }
+            using (response)
+            {
+                if (!response.IsSuccessStatusCode)
+                {
+                    // refresh отклонён (ротация/отзыв/истечение) — сессию не продлеваем:
+                    // токен уже истёк → редирект на повторный вход (RejectPrincipal); иначе
+                    // принципал остаётся (токен ещё валиден), следующий запрос повторит попытку
+                    if (expiresAt <= DateTimeOffset.UtcNow)
+                        ctx.RejectPrincipal();
+                    return;
+                }
+
+                using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+                var updated = 0;
+                if (doc.RootElement.TryGetProperty("access_token", out var access))
+                {
+                    props.UpdateTokenValue("access_token", access.GetString() ?? "");
+                    updated++;
+                }
+                if (doc.RootElement.TryGetProperty("refresh_token", out var refreshed))
+                {
+                    props.UpdateTokenValue("refresh_token", refreshed.GetString() ?? "");
+                    updated++;
+                }
+                if (doc.RootElement.TryGetProperty("id_token", out var idToken))
+                {
+                    props.UpdateTokenValue("id_token", idToken.GetString() ?? "");
+                    updated++;
+                }
+                if (updated > 0)
+                    ctx.ShouldRenew = true;   // cookie перевыпускается с обновлёнными токенами
+            }
+        };
     })
     .AddOpenIdConnect("oidc", o =>
     {
@@ -95,6 +175,24 @@ app.MapGet("/admin/login", () =>
 });
 app.MapGet("/admin/logout", async (HttpContext http) =>
 {
+    if (mode == "keycloak" && http.User.Identity?.IsAuthenticated == true)
+    {
+        // (аудит low, issue #68): локальный SignOut завершал только cookie-сессию, SSO-сессия
+        // Keycloak жила дальше — повторный /admin/login впускал без пароля. RP-Initiated Logout
+        // (OIDC Core §5): end_session_endpoint с id_token_hint и post_logout_redirect_uri —
+        // Keycloak требует соответствия redirect-клиенту (зарегистрирован http://localhost:5100/*)
+        var idToken = await http.GetTokenAsync("id_token");
+        await http.SignOutAsync("Cookies");
+        if (oidcAuthority.Length > 0)
+        {
+            var postLogout = Uri.EscapeDataString($"{http.Request.Scheme}://{http.Request.Host}/");
+            var query = $"post_logout_redirect_uri={postLogout}";
+            if (!string.IsNullOrEmpty(idToken))
+                query += $"&id_token_hint={Uri.EscapeDataString(idToken)}";
+            return Results.Redirect($"{oidcAuthority}/protocol/openid-connect/logout?{query}");
+        }
+        return Results.LocalRedirect("/");
+    }
     if (http.User.Identity?.IsAuthenticated == true)
         await http.SignOutAsync("Cookies");
     return Results.LocalRedirect("/");
@@ -251,4 +349,42 @@ file static class ProxyHeaders
         "connection" or "keep-alive" or "proxy-authenticate" or "proxy-authorization" or
         "te" or "trailer" or "transfer-encoding" or "upgrade" or
         "host" or "content-length" or "cookie";
+}
+
+// ── S13-помощники: срок жизни access-токена по билету cookie либо из самого JWT ──
+file static class TokenHelpers
+{
+    /// <summary>OIDC-хендлер сохраняет момент истечения access-токена в билете.</summary>
+    public static DateTimeOffset? TokenExpiresAt(AuthenticationProperties props)
+    {
+        var raw = props.GetTokenValue(".expires_at") ?? props.GetTokenValue("expires_at");
+        return raw is { Length: > 0 } s && DateTimeOffset.TryParse(s,
+                CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var at)
+            ? at
+            : null;
+    }
+
+    /// <summary>Запасной путь — claim exp самого JWT (Keycloak-токены всегда несут exp).</summary>
+    public static DateTimeOffset? JwtExpiry(string? token)
+    {
+        if (string.IsNullOrEmpty(token))
+            return null;
+        var parts = token.Split('.');
+        if (parts.Length < 2)
+            return null;
+        try
+        {
+            var payload = parts[1].Replace('-', '+').Replace('_', '/');
+            payload = payload.PadRight(payload.Length + (4 - payload.Length % 4) % 4, '=');
+            using var doc = JsonDocument.Parse(Convert.FromBase64String(payload));
+            return doc.RootElement.TryGetProperty("exp", out var exp) && exp.ValueKind == JsonValueKind.Number
+                && exp.TryGetInt64(out var seconds)
+                ? DateTimeOffset.FromUnixTimeSeconds(seconds)
+                : null;
+        }
+        catch (Exception)
+        {
+            return null;   // не JWT/битый токен — срок неизвестен, обновление не инициируем
+        }
+    }
 }
